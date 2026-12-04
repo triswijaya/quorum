@@ -39,3 +39,9 @@ Requirements: .NET 10 SDK and Docker.
    ```bash
    dotnet tool restore
    ```
+4. Run the API and the web app, each in its own terminal:
+   ```bash
+   dotnet run --project src/Quorum.Api --launch-profile http
+   dotnet run --project src/Quorum.Web --launch-profile http
+   ```
+   Open http://localhost:5009. The home page shows whether the API and database are reachable.

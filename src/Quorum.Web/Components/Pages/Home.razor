@@ -1,7 +1,39 @@
-﻿@page "/"
+@page "/"
+@inject ApiClient Api
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Quorum</PageTitle>
 
-<h1>Hello, world!</h1>
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true">System status</MudText>
 
-Welcome to your new app.
+<MudPaper Outlined="true" Class="pa-4" Style="max-width: 28rem">
+    @if (_status is null)
+    {
+        <MudProgressLinear Indeterminate="true" aria-label="Checking API status" />
+    }
+    else
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@StatusIcon" Color="@StatusColor" aria-hidden="true" />
+            <MudText>API and database: <strong>@_status</strong></MudText>
+        </MudStack>
+    }
+</MudPaper>
+
+@code {
+    private string? _status;
+
+    private string StatusIcon => _status == "Healthy" ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error;
+    private Color StatusColor => _status == "Healthy" ? Color.Success : Color.Error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _status = await Api.GetHealthAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _status = "Unreachable";
+        }
+    }
+}
