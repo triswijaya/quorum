@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Quorum.Api/Quorum.Api.csproj" />
+    <Project Path="src/Quorum.Domain/Quorum.Domain.csproj" />
+    <Project Path="src/Quorum.Web/Quorum.Web.csproj" />
+  </Folder>
+</Solution>
