@@ -19,3 +19,23 @@ C# · .NET 10 · Blazor Interactive Server · MudBlazor · ASP.NET Core Web API 
 The rules Quorum enforces, the API contract, the database schema and the testing approach are described in [docs/design.md](docs/design.md).
 
 All data in this project is fictional.
+
+## Local setup
+
+Requirements: .NET 10 SDK and Docker.
+
+1. Start PostgreSQL:
+   ```bash
+   cp .env.example .env        # then set your own POSTGRES_PASSWORD
+   docker compose up -d --wait
+   ```
+2. Point the API at it (stored in user secrets, outside the repo):
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:Quorum" \
+     "Host=localhost;Port=5433;Database=quorum;Username=quorum;Password=<your POSTGRES_PASSWORD>" \
+     --project src/Quorum.Api
+   ```
+3. Restore local tools:
+   ```bash
+   dotnet tool restore
+   ```
