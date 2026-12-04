@@ -45,3 +45,11 @@ Requirements: .NET 10 SDK and Docker.
    dotnet run --project src/Quorum.Web --launch-profile http
    ```
    Open http://localhost:5009. The home page shows whether the API and database are reachable.
+
+## Tests
+
+```bash
+dotnet test
+```
+
+Integration tests start their own PostgreSQL container, so Docker must be running. They do not touch the local development database.

@@ -4,4 +4,7 @@
     <Project Path="src/Quorum.Domain/Quorum.Domain.csproj" />
     <Project Path="src/Quorum.Web/Quorum.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Quorum.Api.Tests/Quorum.Api.Tests.csproj" />
+  </Folder>
 </Solution>
