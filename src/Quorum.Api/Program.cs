@@ -1,5 +1,9 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Quorum.Api.Data;
+using Quorum.Api.Personas;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +13,19 @@ var connectionString = builder.Configuration.GetConnectionString("Quorum")
 
 builder.Services.AddDbContext<QuorumDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddHealthChecks().AddDbContextCheck<QuorumDbContext>();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+if (!builder.Environment.IsProduction())
+{
+    builder.Services
+        .AddAuthentication(PersonaAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, PersonaAuthenticationHandler>(PersonaAuthenticationHandler.SchemeName, null);
+}
+
+// Every endpoint requires a persona unless it opts out with [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -29,10 +45,13 @@ if (!app.Environment.IsProduction())
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
-app.MapHealthChecks("/health");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapControllers();
 
 app.Run();

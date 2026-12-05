@@ -1,0 +1,75 @@
+@implements IDisposable
+@inject ApiClient Api
+@inject PersonaState Persona
+
+<div class="switcher">
+    <span class="switcher-label">Viewing as</span>
+    @if (_error)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Error">Personas unavailable. Check that the API is running.</MudText>
+    }
+    else if (Persona.Current is not { } current)
+    {
+        <MudSkeleton Width="11rem" Height="2.5rem" />
+    }
+    else
+    {
+        <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <ActivatorContent Context="menu">
+                <button type="button" class="persona-pill" aria-haspopup="menu" @onclick="menu.ToggleAsync">
+                    <span class="avatar" aria-hidden="true">@Initials(current)</span>
+                    <span class="persona-text">
+                        <span class="persona-name">@current.DisplayName</span>
+                        <span class="persona-role">@current.RoleLabel</span>
+                    </span>
+                    <MudIcon Icon="@Icons.Material.Rounded.UnfoldMore" Size="Size.Small" aria-hidden="true" />
+                </button>
+            </ActivatorContent>
+            <ChildContent>
+                @foreach (var persona in _personas)
+                {
+                    <MudMenuItem OnClick="() => Persona.Select(persona)">
+                        <span class="menu-persona">
+                            <span class="avatar" aria-hidden="true">@Initials(persona)</span>
+                            <span class="persona-text">
+                                <span class="persona-name">@persona.DisplayName</span>
+                                <span class="persona-role">@persona.RoleLabel</span>
+                            </span>
+                            @if (persona.Id == current.Id)
+                            {
+                                <MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" Color="Color.Primary" aria-label="Current persona" />
+                            }
+                        </span>
+                    </MudMenuItem>
+                }
+            </ChildContent>
+        </MudMenu>
+    }
+</div>
+
+@code {
+    private List<Persona> _personas = [];
+    private bool _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Persona.Changed += StateHasChanged;
+        try
+        {
+            _personas = await Api.GetPersonasAsync();
+            if (Persona.Current is null && _personas.Count > 0)
+            {
+                Persona.Select(_personas[0]);
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = true;
+        }
+    }
+
+    private static string Initials(Persona persona) =>
+        string.Concat(persona.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0]));
+
+    public void Dispose() => Persona.Changed -= StateHasChanged;
+}
