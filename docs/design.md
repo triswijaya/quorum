@@ -185,8 +185,9 @@ SaveEvaluationRequest   { version: int?, recommendation?, ratings: { criterionId
 SubmitEvaluationRequest { version: int }
 RecordDecisionRequest   { outcome: Advance | Hold | Reject, rationale: string }
 
-CandidateRow    { id, fullName, stage, submittedCount, requiredCount, myEvaluationStatus }
-CandidateDetail { candidate, assessment, stage, submittedCount, requiredCount, evaluationWindowOpen,
+CandidateList   { campaignName, requiredEvaluations, candidates: CandidateRow[] }
+CandidateRow    { id, fullName, stage, submittedCount, requiredCount, outcome, myEvaluationStatus }
+CandidateDetail { id, fullName, email, assessment, stage, submittedCount, requiredCount, evaluationWindowOpen,
                   criteria, myEvaluation, teamVisible, teamEvaluations (null when hidden), decision }
 ```
 

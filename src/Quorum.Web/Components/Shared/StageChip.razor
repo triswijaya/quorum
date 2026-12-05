@@ -1,0 +1,25 @@
+<span class="stage-chip @Kind">@Label</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Stage { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Outcome { get; set; }
+
+    private string Kind => Stage switch
+    {
+        "AwaitingAssessment" => "stage-awaiting",
+        "AwaitingEvaluations" => "stage-collecting",
+        "ReadyForDecision" => "stage-ready",
+        _ => "stage-decided",
+    };
+
+    private string Label => Stage switch
+    {
+        "AwaitingAssessment" => "Awaiting assessment",
+        "AwaitingEvaluations" => "Collecting evaluations",
+        "ReadyForDecision" => "Ready for decision",
+        _ => Outcome is null ? "Decided" : $"Decided · {Outcome}",
+    };
+}

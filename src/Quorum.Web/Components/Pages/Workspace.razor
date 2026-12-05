@@ -1,0 +1,149 @@
+@page "/"
+@implements IDisposable
+@inject ApiClient Api
+@inject PersonaState Persona
+
+<PageTitle>Candidates · Quorum</PageTitle>
+
+<header class="campaign-header">
+    <div class="campaign-title">
+        <h1>Candidates</h1>
+        @if (_list is not null)
+        {
+            <p>@_list.CampaignName</p>
+        }
+    </div>
+    @if (_list is not null)
+    {
+        <p class="campaign-requirement"><strong>@_list.RequiredEvaluations</strong> <span>evaluations required</span></p>
+    }
+</header>
+
+<section aria-label="Candidate list" aria-busy="@(Rows is null && !_error ? "true" : "false")">
+    @if (_error)
+    {
+        <div class="card table-state">
+            <div class="alert alert-error" role="alert">
+                <span class="alert-icon" aria-hidden="true">!</span>
+                <p>Candidates could not be loaded. Check that the API is running, then reload.</p>
+            </div>
+        </div>
+    }
+    else if (Rows is { Count: 0 })
+    {
+        <div class="card table-state"><p class="muted" role="status">No candidates in this campaign yet.</p></div>
+    }
+    else
+    {
+        <div class="card table-card">
+            @if (Rows is null)
+            {
+                <span class="sr-only" role="status">Loading candidates</span>
+            }
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Candidates table">
+                <table class="candidate-table @(IsInterviewer ? "with-personal" : null)" aria-hidden="@(Rows is null ? "true" : null)">
+                    <thead>
+                        <tr>
+                            <th scope="col">Candidate</th>
+                            <th scope="col">Stage</th>
+                            <th scope="col">Evaluations</th>
+                            @if (IsInterviewer)
+                            {
+                                <th scope="col">My evaluation</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Rows is null)
+                        {
+                            @for (var i = 0; i < 8; i++)
+                            {
+                                <tr>
+                                    <td><div class="candidate-cell"><span class="skeleton skeleton-avatar"></span><span class="skeleton"></span></div></td>
+                                    <td><span class="skeleton pill-shape"></span></td>
+                                    <td><span class="skeleton short"></span></td>
+                                    @if (IsInterviewer)
+                                    {
+                                        <td><span class="skeleton short pill-shape"></span></td>
+                                    }
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            @foreach (var row in Rows)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        <a class="candidate-link" href="candidates/@row.Id">
+                                            <Avatar Name="@row.FullName" />
+                                            <span>@row.FullName</span>
+                                            <i class="row-chevron" aria-hidden="true"></i>
+                                        </a>
+                                    </th>
+                                    <td><StageChip Stage="@row.Stage" Outcome="@row.Outcome" /></td>
+                                    <td><Tally Submitted="row.SubmittedCount" Required="row.RequiredCount" /></td>
+                                    @if (IsInterviewer)
+                                    {
+                                        <td>
+                                            @if (row.Stage == "AwaitingAssessment")
+                                            {
+                                                <span aria-label="Not applicable">—</span>
+                                            }
+                                            else
+                                            {
+                                                <EvaluationChip Status="@row.MyEvaluationStatus" />
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    private CandidateList? _list;
+    private bool _error;
+
+    private List<CandidateRow>? Rows => _list?.Candidates;
+
+    private bool IsInterviewer => Persona.Current?.Role == "Interviewer";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Persona.Changed += OnPersonaChanged;
+        if (Persona.Current is not null)
+        {
+            await LoadAsync();
+        }
+    }
+
+    // The persona switcher selects the first persona after this page starts, and again whenever the user switches.
+    private void OnPersonaChanged() => _ = InvokeAsync(async () =>
+    {
+        _list = null;
+        StateHasChanged();
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _error = false;
+            _list = await Api.GetCandidatesAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _error = true;
+        }
+    }
+
+    public void Dispose() => Persona.Changed -= OnPersonaChanged;
+}

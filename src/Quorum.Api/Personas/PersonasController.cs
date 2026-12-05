@@ -1,9 +1,7 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Quorum.Api.Data;
-using Quorum.Domain;
 
 namespace Quorum.Api.Personas;
 
@@ -21,8 +19,5 @@ public sealed class PersonasController(QuorumDbContext db) : ControllerBase
             .ToListAsync(cancellationToken);
 
     [HttpGet("api/me")]
-    public PersonaResponse GetMe() => new(
-        Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
-        User.Identity!.Name!,
-        Enum.Parse<Role>(User.FindFirstValue(ClaimTypes.Role)!));
+    public PersonaResponse GetMe() => new(User.GetPersonaId(), User.Identity!.Name!, User.GetRole());
 }

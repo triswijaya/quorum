@@ -44,7 +44,7 @@ Requirements: .NET 10 SDK and Docker.
    dotnet run --project src/Quorum.Api --launch-profile http
    dotnet run --project src/Quorum.Web --launch-profile http
    ```
-   In Development the API applies migrations and seeds demo data on startup (skipped when data exists). Open http://localhost:5009. The home page shows whether the API and database are reachable.
+   In Development the API applies migrations and seeds demo data on startup (skipped when data exists). Open http://localhost:5009 to see the candidate workspace, and switch personas in the top bar.
 
 ## Tests
 
