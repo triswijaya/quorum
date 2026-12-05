@@ -1,6 +1,6 @@
 # Quorum
 
-A hiring decision workspace. Interviewers evaluate candidates independently against a shared rubric. A teammate's evaluation stays hidden until you have submitted your own. The hiring manager decides once enough independent evaluations are in, and every decision is traceable.
+A hiring decision workspace. Interviewers evaluate candidates independently against a shared rubric. A teammate's evaluation stays hidden until you have submitted your own. The hiring manager decides once enough independent evaluations are in, and records the decision with a rationale.
 
 > Early development. This README is updated as features land.
 
@@ -8,11 +8,11 @@ A hiring decision workspace. Interviewers evaluate candidates independently agai
 
 - **Independent judgement.** Reviewers who read a colleague's opinion first tend to converge on it. Quorum keeps evaluations sealed until you submit yours.
 - **Comparable evidence.** Every interviewer rates the same criteria, and each rating needs written evidence.
-- **Traceable decisions.** A decision needs a quorum of evaluations and a rationale. Changing it means superseding it with a reason.
+- **Grounded decisions.** A decision needs a quorum of submitted evaluations and a written rationale.
 
 ## Tech stack
 
-C# · .NET 10 · Blazor Interactive Server · MudBlazor · ASP.NET Core Web API · EF Core · PostgreSQL · xUnit · bUnit · Testcontainers · GitHub Actions
+C# · .NET 10 · Blazor Interactive Server · MudBlazor · ASP.NET Core Web API · EF Core · PostgreSQL · xUnit · Testcontainers · GitHub Actions
 
 ## Design
 
