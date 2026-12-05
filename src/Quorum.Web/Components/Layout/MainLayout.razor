@@ -5,28 +5,22 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<header class="app-header">
-    <p class="sandbox-banner" role="note">
-        <strong>Sandbox</strong> with fictional data. Persona switching is not authentication.
-    </p>
-    <div class="app-bar">
-        <a href="/" class="wordmark" aria-label="Quorum home">
-            @* Two of three ballots in: the quorum idea, used again for evaluation counts. *@
-            <svg class="tally" viewBox="0 0 34 10" aria-hidden="true">
-                <circle cx="5" cy="5" r="4" class="pip-filled" />
-                <circle cx="17" cy="5" r="4" class="pip-filled" />
-                <circle cx="29" cy="5" r="3.25" class="pip-open" />
-            </svg>
-            <span>Quorum</span>
+<p class="sandbox-banner" role="note"><strong>Sandbox</strong> with fictional data. Persona switching is not authentication.</p>
+<header class="top-bar">
+    <div class="top-bar-inner">
+        <a class="brand" href="/">
+            @* Two of three ballots in: the quorum idea, reused for evaluation counts. *@
+            <span class="brand-mark" aria-hidden="true">
+                <span class="tally-dots"><i class="pip pip-filled"></i><i class="pip pip-filled"></i><i class="pip"></i></span>
+            </span>
+            Quorum
         </a>
         <PersonaSwitcher />
     </div>
 </header>
 
 <main>
-    <MudContainer MaxWidth="MaxWidth.Large" Class="py-8">
-        @Body
-    </MudContainer>
+    @Body
 </main>
 
 <div id="blazor-error-ui" data-nosnippet>
