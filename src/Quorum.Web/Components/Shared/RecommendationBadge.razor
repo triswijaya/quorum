@@ -1,0 +1,15 @@
+<span class="recommendation-badge @(IsPositive ? "recommendation-yes" : "recommendation-no")">@Label</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    private bool IsPositive => Value is "Yes" or "StrongYes";
+
+    private string Label => Value switch
+    {
+        "StrongNo" => "Strong no",
+        "StrongYes" => "Strong yes",
+        _ => Value,
+    };
+}
