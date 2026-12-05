@@ -1,0 +1,52 @@
+using Quorum.Domain;
+
+namespace Quorum.Api.Candidates;
+
+/// <summary>The workspace: the sandbox has a single campaign, so the list carries its name and quorum.</summary>
+public sealed record CandidateList(string CampaignName, int RequiredEvaluations, IReadOnlyList<CandidateRow> Candidates);
+
+public sealed record CandidateRow(
+    Guid Id,
+    string FullName,
+    CandidateStage Stage,
+    int SubmittedCount,
+    int RequiredCount,
+    Outcome? Outcome,
+    EvaluationStatus? MyEvaluationStatus);
+
+public sealed record CandidateDetail(
+    Guid Id,
+    string FullName,
+    string Email,
+    AssessmentView? Assessment,
+    CandidateStage Stage,
+    int SubmittedCount,
+    int RequiredCount,
+    bool EvaluationWindowOpen,
+    IReadOnlyList<CriterionView> Criteria,
+    EvaluationView? MyEvaluation,
+    bool TeamVisible,
+    IReadOnlyList<EvaluationView>? TeamEvaluations,
+    DecisionView? Decision);
+
+public sealed record AssessmentView(
+    string Provider,
+    AssessmentStatus Status,
+    IReadOnlyDictionary<string, int> Scores,
+    DateTimeOffset? CompletedAt);
+
+/// <summary>Anchors describe scores 1 to 4, in order.</summary>
+public sealed record CriterionView(Guid Id, string Name, IReadOnlyList<string> Anchors);
+
+public sealed record EvaluationView(
+    string ReviewerName,
+    EvaluationStatus Status,
+    Recommendation? Recommendation,
+    int Version,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? SubmittedAt,
+    IReadOnlyList<RatingView> Ratings);
+
+public sealed record RatingView(Guid CriterionId, int? Score, string? Evidence);
+
+public sealed record DecisionView(Outcome Outcome, string Rationale, string DecidedByName, DateTimeOffset DecidedAt);
