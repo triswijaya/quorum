@@ -1,3 +1,13 @@
+/* Tokens MudBlazor does not cover. Component colors and fonts live in Components/Layout/QuorumTheme.cs. */
+:root {
+    --q-font-display: "Schibsted Grotesk", system-ui, sans-serif;
+    --q-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    --q-plum: #6B3B73;
+    --q-plum-tint: #F4EDF5;
+    --q-plum-tint-2: #EFE5F0;
+    --q-teal-tint: #E3F0EF;
+}
+
 h1:focus {
     outline: none;
 }
