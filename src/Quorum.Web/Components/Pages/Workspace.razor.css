@@ -1,0 +1,40 @@
+.campaign-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.campaign-title h1 { font-size: clamp(2.125rem, 5vw, 3rem); letter-spacing: -.032em; }
+.campaign-title p { margin-top: 6px; color: var(--ink-muted); font-size: 1.0625rem; letter-spacing: -.015em; }
+.campaign-requirement { display: flex; align-items: baseline; gap: 6px; flex: none; color: var(--ink-muted); font-size: .875rem; }
+.campaign-requirement strong { color: var(--ink); font: 600 1.5rem/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* Inset grouped list: one card, rows separated by hairlines that start at the name. */
+.table-card { padding: 0; overflow: hidden; }
+.table-scroll { overflow: auto; }
+.candidate-table { width: 100%; min-width: 600px; border-collapse: separate; border-spacing: 0; text-align: left; }
+.candidate-table.with-personal { min-width: 700px; }
+.candidate-table :is(th, td) { padding-inline: 20px; }
+.candidate-table thead th { padding-block: 14px 8px; color: var(--ink-muted); font-size: .8125rem; font-weight: 500; white-space: nowrap; letter-spacing: 0; }
+.candidate-table thead th:first-child { width: 36%; }
+.candidate-table.with-personal thead th:first-child { width: 30%; }
+.candidate-table tbody :is(th, td) { height: 60px; padding-block: 10px; border-top: .5px solid var(--line); }
+.candidate-table tbody th { border-image: linear-gradient(90deg, transparent 64px, var(--line) 64px) 1; }
+.candidate-table tr > :last-child { padding-right: 44px; }
+.candidate-table tbody tr { position: relative; transition: background-color 120ms; }
+.candidate-table tbody tr:has(.candidate-link):hover { background: color-mix(in srgb, var(--fill) 50%, transparent); }
+.candidate-table tbody tr:has(.candidate-link:active) { background: var(--fill-strong); transition: none; }
+
+.candidate-link, .candidate-cell { display: flex; align-items: center; gap: 12px; }
+.candidate-link { color: var(--ink); font-weight: 500; text-decoration: none; white-space: nowrap; }
+/* The whole row is the click target; the name stays the real link. */
+.candidate-link::after { content: ""; position: absolute; inset: 0; }
+.candidate-link:focus-visible { outline: 0; }
+.candidate-link:focus-visible::after { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -3px; border-radius: var(--radius-sm); }
+.row-chevron { position: absolute; right: 22px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-top: 2px solid var(--fill-strong); border-right: 2px solid var(--fill-strong); transform: rotate(45deg); }
+
+.table-state { min-height: 160px; display: grid; place-items: center; padding: 24px; text-align: center; }
+.table-state:has(.alert) { display: block; min-height: auto; text-align: left; }
+
+@media (max-width: 540px) {
+    .campaign-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .candidate-table :is(th, td) { padding-inline: 16px; }
+    .candidate-table tbody th { border-image: linear-gradient(90deg, transparent 60px, var(--line) 60px) 1; }
+    .candidate-table tr > :last-child { padding-right: 40px; }
+    .row-chevron { right: 18px; }
+}
