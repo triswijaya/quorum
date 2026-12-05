@@ -6,5 +6,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Quorum.Api.Tests/Quorum.Api.Tests.csproj" />
+    <Project Path="tests/Quorum.Domain.Tests/Quorum.Domain.Tests.csproj" />
   </Folder>
 </Solution>
