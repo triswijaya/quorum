@@ -25,26 +25,54 @@ public sealed class CandidatesController(QuorumDbContext db) : ControllerBase
             {
                 c.Id,
                 c.FullName,
+                c.Email,
                 Assessment = (AssessmentStatus?)c.Assessment!.Status,
+                AssessmentCompletedAt = c.Assessment!.CompletedAt,
                 Required = c.Campaign!.RequiredEvaluations,
                 Submitted = db.Evaluations.Count(e => e.CandidateId == c.Id && e.Status == EvaluationStatus.Submitted),
                 Outcome = db.Decisions.Where(d => d.CandidateId == c.Id).Select(d => (Outcome?)d.Outcome).FirstOrDefault(),
                 Mine = db.Evaluations
                     .Where(e => e.CandidateId == c.Id && e.ReviewerId == viewerId)
-                    .Select(e => (EvaluationStatus?)e.Status)
+                    .Select(e => new { e.Status, e.Recommendation, e.UpdatedAt, e.SubmittedAt })
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
+        // Only the hiring manager sees who still owes an evaluation; an interviewer learns nothing about teammates.
+        var interviewers = new List<(Guid Id, string Name)>();
+        var submittedBy = new HashSet<(Guid CandidateId, Guid ReviewerId)>();
+        if (User.GetRole() == Role.HiringManager)
+        {
+            interviewers = (await db.Users.Where(u => u.Role == Role.Interviewer).OrderBy(u => u.DisplayName)
+                .Select(u => new { u.Id, u.DisplayName }).ToListAsync(cancellationToken))
+                .Select(u => (u.Id, u.DisplayName)).ToList();
+            submittedBy = (await db.Evaluations.Where(e => e.Status == EvaluationStatus.Submitted)
+                .Select(e => new { e.CandidateId, e.ReviewerId }).ToListAsync(cancellationToken))
+                .Select(e => (e.CandidateId, e.ReviewerId)).ToHashSet();
+        }
+
         var candidates = rows
-            .Select(r => new CandidateRow(
-                r.Id,
-                r.FullName,
-                new CandidateProgress(r.Assessment, r.Submitted, r.Required, r.Outcome is not null).Stage,
-                r.Submitted,
-                r.Required,
-                r.Outcome,
-                r.Mine))
+            .Select(r =>
+            {
+                var stage = new CandidateProgress(r.Assessment, r.Submitted, r.Required, r.Outcome is not null).Stage;
+                return new CandidateRow(
+                    r.Id,
+                    r.FullName,
+                    r.Email,
+                    stage,
+                    r.Assessment,
+                    r.AssessmentCompletedAt,
+                    r.Submitted,
+                    r.Required,
+                    r.Outcome,
+                    r.Mine?.Status,
+                    r.Mine?.Recommendation,
+                    r.Mine?.UpdatedAt,
+                    r.Mine?.SubmittedAt,
+                    stage == CandidateStage.AwaitingEvaluations
+                        ? interviewers.Where(i => !submittedBy.Contains((r.Id, i.Id))).Select(i => i.Name).ToList()
+                        : []);
+            })
             .ToList();
         return new CandidateList(campaign?.Name ?? string.Empty, campaign?.RequiredEvaluations ?? 0, candidates);
     }

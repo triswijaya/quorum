@@ -180,6 +180,11 @@ namespace Quorum.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("display_name");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasColumnType("text")

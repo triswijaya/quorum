@@ -5,14 +5,22 @@ namespace Quorum.Api.Candidates;
 /// <summary>The workspace: the sandbox has a single campaign, so the list carries its name and quorum.</summary>
 public sealed record CandidateList(string CampaignName, int RequiredEvaluations, IReadOnlyList<CandidateRow> Candidates);
 
+/// <param name="StillToSubmit">Interviewers who have not submitted yet. Hiring manager only; empty for everyone else.</param>
 public sealed record CandidateRow(
     Guid Id,
     string FullName,
+    string Email,
     CandidateStage Stage,
+    AssessmentStatus? AssessmentStatus,
+    DateTimeOffset? AssessmentCompletedAt,
     int SubmittedCount,
     int RequiredCount,
     Outcome? Outcome,
-    EvaluationStatus? MyEvaluationStatus);
+    EvaluationStatus? MyEvaluationStatus,
+    Recommendation? MyRecommendation,
+    DateTimeOffset? MyUpdatedAt,
+    DateTimeOffset? MySubmittedAt,
+    IReadOnlyList<string> StillToSubmit);
 
 public sealed record CandidateDetail(
     Guid Id,

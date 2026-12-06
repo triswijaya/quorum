@@ -8,8 +8,8 @@ using Quorum.Api.Data;
 namespace Quorum.Api.Personas;
 
 /// <summary>
-/// Sandbox only: identifies the caller from the <c>X-Persona-Id</c> header. The header carries a user ID;
-/// the role always comes from the database, never from the client. This is not authentication.
+/// Tests only (Testing environment): identifies the caller from the <c>X-Persona-Id</c> header, so tests can act as any user
+/// without signing in. The role always comes from the database, never from the client. This is not authentication.
 /// </summary>
 public sealed class PersonaAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -43,6 +43,7 @@ public sealed class PersonaAuthenticationHandler(
         [
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.DisplayName),
+            new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Role, user.Role.ToString()),
         ];
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
