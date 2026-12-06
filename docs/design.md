@@ -114,7 +114,7 @@ Counts are visible: "1 of 2 submitted" carries no opinion.
 Each evaluation has a `version` column that the domain increments on every draft save and on submit, including saves that only change ratings.
 
 1. The client sends the version it last read.
-2. The service compares it with the stored version. A mismatch returns 409.
+2. The domain compares it with the stored version. A mismatch returns 409.
 3. `version` is also an EF Core concurrency token, so if two saves pass step 2 at the same moment, the second `SaveChanges` fails and also returns 409.
 
 Two creates of the same evaluation collide on `UNIQUE (candidate_id, reviewer_id)`; two decisions on the same candidate collide on `UNIQUE (candidate_id)`. Both return 409.
@@ -130,7 +130,7 @@ In every case the UI reloads the candidate and tells the user what changed.
 ```
 Runtime
   Browser ⇄ SignalR ⇄ Quorum.Web ──HTTP──▶ Quorum.Api ──EF Core──▶ PostgreSQL
-                       (Blazor Server)        controllers → services
+                       (Blazor Server)        controllers
                                                      │ calls rules in
                                                      ▼
                                               Quorum.Domain
@@ -142,7 +142,7 @@ Compile-time references
 ```
 
 - **Domain:** entities with behavior (`Evaluation.SaveDraft`, `Evaluation.Submit`, `Decision.Record`) and pure functions (stage, visibility). EF mapping lives in the API with the Fluent API.
-- **Api:** feature folders (`Candidates/`, `Evaluations/`, `Decisions/`, `Personas/`, `Auth/`), each with its controller, DTOs and service. `Data/` holds the DbContext, configurations, migrations and seed. No generic repository, CQRS or MediatR.
+- **Api:** feature folders (`Candidates/`, `Evaluations/`, `Decisions/`, `Personas/`, `Auth/`), each with its controller and DTOs. `Data/` holds the DbContext, configurations, migrations and seed. No generic repository, CQRS or MediatR.
 - **Web:** pages, components and a typed `ApiClient`. Web keeps its own small response records instead of sharing a contracts project.
 - **Errors:** built-in ProblemDetails. Domain rule violations are typed exceptions, mapped to a status code in one exception handler.
 - **Health:** `/health` with a database check.
