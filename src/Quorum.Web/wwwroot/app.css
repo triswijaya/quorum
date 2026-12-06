@@ -114,6 +114,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .alert-warning { color: var(--ink); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); }
 .alert-warning .alert-icon { color: var(--warning); }
 .alert-error { color: var(--error); background: color-mix(in srgb, var(--error) 9%, var(--surface)); }
+.alert-action { margin-left: auto; min-height: 28px; padding: 4px 12px; font-size: .8125rem; }
 
 .skeleton { display: block; width: 100%; max-width: 128px; height: 12px; border-radius: 6px; background: var(--fill); animation: pulse 1.4s ease-in-out infinite; }
 .skeleton.short { max-width: 64px; }

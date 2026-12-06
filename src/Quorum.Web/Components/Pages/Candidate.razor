@@ -52,7 +52,11 @@ else
                     <p class="muted decision-byline">Recorded by @decision.DecidedByName · <span class="data">@Format.Date(decision.DecidedAt)</span></p>
                 </section>
             }
-            else if (IsHiringManager && c.Stage != "ReadyForDecision")
+            else if (IsHiringManager && c.Stage == "ReadyForDecision")
+            {
+                <DecisionPanel CandidateId="c.Id" OnNotify="ShowToast" OnChanged="LoadAsync" />
+            }
+            else if (IsHiringManager)
             {
                 <section class="card decision-pending">
                     <h2 class="card-heading">Decision</h2>
