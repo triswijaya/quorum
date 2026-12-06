@@ -1,0 +1,17 @@
+<span class="progress">
+    <span class="pips" aria-hidden="true">
+        @for (var i = 0; i < Required; i++)
+        {
+            <i class="@(i < Count ? "on" : null)"></i>
+        }
+    </span>
+    <span class="num">@Count of @Required</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Required { get; set; }
+}

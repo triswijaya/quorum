@@ -1,12 +1,16 @@
 @inject IJSRuntime JS
 
-<dialog class="confirm-dialog" @ref="_dialog" aria-labelledby="@($"{_id}-title")" aria-describedby="@($"{_id}-body")">
-    <h2 id="@($"{_id}-title")">@Title</h2>
-    <p id="@($"{_id}-body")">@Body</p>
-    <div class="actions">
-        <button type="button" class="button button-neutral" autofocus @onclick="CloseAsync">Cancel</button>
-        <button type="button" class="button button-primary" @onclick="ConfirmAsync">@ConfirmLabel</button>
-    </div>
+<dialog @ref="_dialog" aria-labelledby="@($"{_id}-title")">
+    <form method="dialog" @onsubmit="ConfirmAsync" @onsubmit:preventDefault>
+        <div class="dialog-body">
+            <h2 id="@($"{_id}-title")">@Title</h2>
+            <p>@Body</p>
+        </div>
+        <div class="dialog-foot">
+            <button class="btn" type="button" autofocus @onclick="CloseAsync">Cancel</button>
+            <button class="btn btn-primary" type="submit">@ConfirmLabel</button>
+        </div>
+    </form>
 </dialog>
 
 @code {

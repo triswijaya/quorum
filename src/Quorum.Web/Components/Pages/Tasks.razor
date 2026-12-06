@@ -1,0 +1,110 @@
+@page "/tasks"
+@inject ApiClient Api
+@inject AuthState Auth
+@inject WorkState Work
+@inject NavigationManager Nav
+
+<PageTitle>My tasks · Quorum</PageTitle>
+
+@if (_error)
+{
+    <div class="alert" role="alert">Your tasks could not be loaded. Check that the API is running, then reload the page.</div>
+}
+else if (_list is null)
+{
+    <p class="muted" role="status">Loading…</p>
+}
+else
+{
+    // Drafts first: they are the ones already started.
+    var todo = _list.Candidates.Where(c => Pipeline.NextStep(c, false).Mine).OrderBy(c => c.MyEvaluationStatus == "Draft" ? 0 : 1).ToList();
+    var done = _list.Candidates.Where(c => c.MyEvaluationStatus == "Submitted").ToList();
+
+    <div class="page-head">
+        <div>
+            <h1 tabindex="-1">My tasks</h1>
+            <p>@(todo.Count > 0 ? $"{Pipeline.Plural(todo.Count, "evaluation")} waiting for you." : "Nothing is waiting for you.")</p>
+        </div>
+    </div>
+    <div class="stack">
+        <section class="card cq" aria-labelledby="todo-h">
+            <div class="card-head"><h2 id="todo-h">To do</h2><span class="count num">@todo.Count</span></div>
+            @if (todo.Count > 0)
+            {
+                <ul class="tasks" role="list">
+                    @foreach (var c in todo)
+                    {
+                        var draft = c.MyEvaluationStatus == "Draft";
+                        <li class="task">
+                            <Avatar Name="@c.FullName" />
+                            <div class="task-main">
+                                <strong>@c.FullName</strong>
+                                <p>
+                                    @if (draft && c.MyUpdatedAt is { } saved)
+                                    {
+                                        <text>Draft saved @Format.Date(saved), @Format.Time(saved)</text>
+                                    }
+                                    else if (c.AssessmentCompletedAt is { } completed)
+                                    {
+                                        <text>Assessment completed @Format.Date(completed)</text>
+                                    }
+                                </p>
+                            </div>
+                            <div class="task-side"><a class="btn btn-primary btn-sm" href="/candidates/@c.Id">@(draft ? "Continue draft" : "Start evaluation")<span class="sr-only"> for @c.FullName</span></a></div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <div class="empty"><Icon Name="check" /><h2>You're all caught up</h2><p>New evaluations appear here when a candidate's assessment is completed.</p></div>
+            }
+        </section>
+        @if (done.Count > 0)
+        {
+            <section class="card cq" aria-labelledby="sub-h">
+                <div class="card-head"><h2 id="sub-h">Submitted by you</h2><span class="count num">@done.Count</span></div>
+                <ul class="tasks" role="list">
+                    @foreach (var c in done)
+                    {
+                        <li class="task">
+                            <Avatar Name="@c.FullName" />
+                            <div class="task-main"><strong>@c.FullName</strong><p>@(c.MySubmittedAt is { } at ? $"Submitted {Format.Date(at)}" : null)</p></div>
+                            <div class="task-side">
+                                @if (c.MyRecommendation is { } recommendation)
+                                {
+                                    <RecommendationBadge Value="@recommendation" />
+                                }
+                                <a class="btn btn-sm" href="/candidates/@c.Id">View<span class="sr-only"> @c.FullName</span></a>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private CandidateList? _list;
+    private bool _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.IsHiringManager)
+        {
+            Nav.NavigateTo("/", replace: true);
+            return;
+        }
+
+        try
+        {
+            _list = await Api.GetCandidatesAsync();
+            Work.Apply(_list);
+        }
+        catch (HttpRequestException)
+        {
+            _error = true;
+        }
+    }
+}

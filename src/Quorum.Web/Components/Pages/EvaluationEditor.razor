@@ -1,106 +1,115 @@
 @using System.Net
 @inject ApiClient Api
 
-<section class="card evaluation-card" aria-labelledby="evaluation-heading">
-    <header class="card-heading card-heading-row">
-        <h2 id="evaluation-heading">Your evaluation</h2>
-        <EvaluationChip Status="@(_version is null ? null : "Draft")" />
-    </header>
+<section class="card cq" id="your-evaluation" aria-labelledby="eval-h" tabindex="-1">
+    <div class="card-head">
+        <h2 id="eval-h">Your evaluation</h2>
+        <div class="head-meta">
+            <span class="muted num">@DoneCount of @Criteria.Count criteria complete</span>
+            <span class="chip ev-none">@(_version is null ? "In progress" : "Draft")</span>
+        </div>
+    </div>
 
     <form @onsubmit="ConfirmSubmitAsync" novalidate>
-        <div class="criterion-grid">
-            @foreach (var criterion in Criteria)
+        <div class="criteria">
+            @for (var i = 0; i < Criteria.Count; i++)
             {
+                var criterion = Criteria[i];
                 var answer = _answers[criterion.Id];
                 var error = ErrorFor(criterion.Id.ToString());
                 var id = criterion.Id.ToString("N");
-                <div class="criterion-panel">
-                    <fieldset>
-                        <legend>@criterion.Name</legend>
-                        <div class="segmented-control score-segments" style="--count: 4">
+                var complete = answer.Score is not null && !string.IsNullOrWhiteSpace(answer.Evidence);
+                <fieldset class="criterion @(complete ? "is-done" : null)" id="crit-@id" aria-labelledby="label-@id">
+                    <div class="crit-label">
+                        <span class="crit-num num" aria-hidden="true">@(i + 1)</span>
+                        <div>
+                            <h3 class="legend" id="label-@id">@criterion.Name</h3>
+                            <p class="crit-note">@CriterionNotes.GetValueOrDefault(criterion.Name)</p>
+                        </div>
+                    </div>
+                    <div class="crit-input">
+                        <span class="field-caption">Score <span>1–4</span></span>
+                        <div class="seg" style="--n:4" role="radiogroup" aria-label="Score for @criterion.Name"
+                             aria-invalid="@(error is not null && answer.Score is null ? "true" : null)">
                             @for (var score = 1; score <= 4; score++)
                             {
                                 var value = score;
-                                <label class="segmented-option">
+                                <label>
                                     <input type="radio" name="score-@id" value="@value" checked="@(answer.Score == value)"
-                                           aria-describedby="anchor-@id" aria-invalid="@(error is not null && answer.Score is null ? "true" : null)"
-                                           @onchange="() => answer.Score = value" />
+                                           aria-describedby="anchor-@id" @onchange="() => answer.Score = value" />
                                     <span>@value</span>
                                 </label>
                             }
                         </div>
-                        <p class="score-anchor" id="anchor-@id" aria-live="polite">@(answer.Score is { } s ? criterion.Anchors[s - 1] : null)</p>
-                        <div class="field">
-                            <label for="evidence-@id">Evidence</label>
-                            <textarea id="evidence-@id" maxlength="@MaxEvidenceLength" rows="3"
-                                      placeholder="What did you observe? Quote what the candidate said or did."
-                                      aria-describedby="count-@id @(error is null ? null : $"error-{id}")"
-                                      aria-invalid="@(error is not null && string.IsNullOrWhiteSpace(answer.Evidence) ? "true" : null)"
-                                      @bind="answer.Evidence" @bind:event="oninput"></textarea>
-                            <div class="field-details">
-                                <span class="character-count data" id="count-@id">@answer.Evidence.Length / @MaxEvidenceLength</span>
-                            </div>
-                            @if (error is not null)
-                            {
-                                <p class="field-error" id="error-@id">@error</p>
-                            }
+                        <p class="anchor-text" id="anchor-@id" aria-live="polite">@(answer.Score is { } s ? criterion.Anchors[s - 1] : "Pick a score to see what it means.")</p>
+                        <label class="field-caption" for="ev-@id">Evidence <span>Required</span></label>
+                        <textarea class="input" id="ev-@id" rows="3" maxlength="@MaxEvidenceLength"
+                                  placeholder="Describe an observation from the interview."
+                                  aria-invalid="@(error is not null && string.IsNullOrWhiteSpace(answer.Evidence) ? "true" : null)"
+                                  aria-describedby="count-@id @(error is null ? null : $"err-{id}")"
+                                  @bind="answer.Evidence" @bind:event="oninput"></textarea>
+                        <div class="hint">
+                            <span class="error" id="err-@id">@error</span>
+                            <span class="num" id="count-@id">@answer.Evidence.Length / @MaxEvidenceLength</span>
                         </div>
-                    </fieldset>
-                </div>
+                    </div>
+                </fieldset>
             }
-        </div>
 
-        @{ var recommendationError = ErrorFor("recommendation"); }
-        <fieldset class="recommendation-field">
-            <legend>Recommendation</legend>
-            <div class="segmented-control" style="--count: 4">
-                @foreach (var (value, label) in Recommendations)
-                {
-                    <label class="segmented-option">
-                        <input type="radio" name="recommendation" value="@value" checked="@(_recommendation == value)"
-                               aria-invalid="@(recommendationError is null ? null : "true")"
-                               aria-describedby="@(recommendationError is null ? null : "recommendation-error")"
-                               @onchange="() => _recommendation = value" />
-                        <span>@label</span>
-                    </label>
-                }
-            </div>
-            @if (recommendationError is not null)
-            {
-                <p class="field-error" id="recommendation-error">@recommendationError</p>
-            }
-        </fieldset>
+            @{ var recommendationError = ErrorFor("recommendation"); }
+            <fieldset class="criterion criterion-rec" aria-labelledby="recommendation-label">
+                <div class="crit-label">
+                    <div>
+                        <h3 class="legend" id="recommendation-label">Recommendation</h3>
+                        <p class="crit-note">Would you move this candidate forward? There is no neutral option.</p>
+                    </div>
+                </div>
+                <div class="crit-input">
+                    <div class="rec-grid" role="radiogroup" aria-label="Recommendation"
+                         aria-invalid="@(recommendationError is null ? null : "true")" aria-describedby="@(recommendationError is null ? null : "err-rec")">
+                        @foreach (var (value, label, icon) in Recommendations)
+                        {
+                            var selected = value;
+                            <label class="rec rec-@value">
+                                <input type="radio" name="rec" value="@value" checked="@(_recommendation == value)" @onchange="() => _recommendation = selected" />
+                                <span><Icon Name="@icon" />@label</span>
+                            </label>
+                        }
+                    </div>
+                    @if (recommendationError is not null)
+                    {
+                        <p class="error" id="err-rec">@recommendationError</p>
+                    }
+                </div>
+            </fieldset>
+        </div>
 
         @if (_conflict is not null)
         {
-            <div class="alert alert-warning" role="alert">
-                <span class="alert-icon" aria-hidden="true">!</span>
-                <p>@_conflict Your unsaved text is still in the form.</p>
-                <button type="button" class="button button-neutral alert-action" @onclick="OnReloadRequested">Reload</button>
+            <div class="alert alert-inset" role="alert">
+                @_conflict Your unsaved text is still in the form.
+                <button type="button" class="btn btn-sm" @onclick="OnReloadRequested">Reload</button>
             </div>
         }
         @if (_summary is not null)
         {
-            <div class="alert alert-error" role="alert">
-                <span class="alert-icon" aria-hidden="true">!</span>
-                <p>@_summary</p>
-            </div>
+            <div class="alert alert-inset" role="alert">@_summary</div>
         }
 
-        <div class="form-footer">
+        <div class="form-foot">
             <p class="muted" role="status">
                 @if (_savedAt is { } savedAt)
                 {
-                    <text>Draft saved <span class="data">@Format.Time(savedAt)</span></text>
+                    <text>Draft saved <span class="num">@Format.Time(savedAt)</span>. You can finish later.</text>
                 }
                 else
                 {
-                    <text>Not saved yet</text>
+                    <text>You can save a draft and finish later.</text>
                 }
             </p>
             <div class="actions">
-                <button type="button" class="button" disabled="@_busy" @onclick="SaveAsync">Save draft</button>
-                <button type="submit" class="button button-primary" disabled="@_busy">Submit evaluation</button>
+                <button type="button" class="btn" disabled="@_busy" @onclick="SaveAsync">Save draft</button>
+                <button type="submit" class="btn btn-primary" disabled="@_busy">Submit evaluation</button>
             </div>
         </div>
     </form>
@@ -108,15 +117,26 @@
 
 <ConfirmDialog @ref="_confirm"
                Title="Submit your evaluation?"
-               Body="You can't edit it after submitting. Your teammates' evaluations will become visible to you."
+               Body="You can't edit it after submitting. Your teammates' evaluations become visible to you."
                ConfirmLabel="Submit evaluation"
                OnConfirm="SubmitAsync" />
 
 @code {
     private const int MaxEvidenceLength = 2000;
 
-    private static readonly (string Value, string Label)[] Recommendations =
-        [("StrongNo", "Strong no"), ("No", "No"), ("Yes", "Yes"), ("StrongYes", "Strong yes")];
+    private static readonly (string Value, string Label, string Icon)[] Recommendations =
+        [("StrongNo", "Strong no", "ban"), ("No", "No", "x"), ("Yes", "Yes", "tick"), ("StrongYes", "Strong yes", "ticks")];
+
+    // shortcut: guidance text per criterion name lives here; a new rubric would move it onto Criterion.
+    private static readonly Dictionary<string, string> CriterionNotes = new()
+    {
+        ["Problem solving"] = "Breaks a task into steps and picks a sound approach.",
+        ["Code quality"] = "Writes code others can read, test and extend.",
+        ["Communication"] = "Explains ideas clearly and checks understanding.",
+        ["Learning agility"] = "Picks up hints quickly and applies them.",
+    };
+
+    private int DoneCount => _answers.Values.Count(a => a.Score is not null && !string.IsNullOrWhiteSpace(a.Evidence));
 
     private Dictionary<Guid, Answer> _answers = [];
     private string? _recommendation;

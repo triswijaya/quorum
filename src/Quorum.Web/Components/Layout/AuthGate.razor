@@ -1,0 +1,79 @@
+@implements IDisposable
+@inject AuthState Auth
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+@* Shows the page only when the sign-in state matches what it needs, and sends the user to the right place otherwise. *@
+@if (Auth.Ready && Auth.SignedIn == Require)
+{
+    @ChildContent
+}
+else
+{
+    <div class="boot" role="status" aria-label="Loading"></div>
+}
+
+@code {
+    /// <summary>True for pages that need a signed-in user; false for the sign-in page.</summary>
+    [Parameter]
+    public bool Require { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Auth.Changed += OnChanged;
+        Redirect();
+    }
+
+    // The stored token can only be read once the browser is connected, so this runs after the first render.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Auth.Ready)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await Auth.LoadStoredTokenAsync() is { } token)
+            {
+                Auth.UseToken(token);
+                await Auth.SignInAsync(token, await Api.GetMeAsync());
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // An unreadable or expired token means "not signed in", never an error page.
+        }
+
+        await Auth.SignOutAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        Redirect();
+        StateHasChanged();
+    });
+
+    private void Redirect()
+    {
+        if (!Auth.Ready)
+        {
+            return;
+        }
+
+        if (Require && !Auth.SignedIn)
+        {
+            Nav.NavigateTo("/signin", replace: true);
+        }
+        else if (!Require && Auth.SignedIn)
+        {
+            Nav.NavigateTo("/", replace: true);
+        }
+    }
+
+    public void Dispose() => Auth.Changed -= OnChanged;
+}

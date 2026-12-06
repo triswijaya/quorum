@@ -1,5 +1,0 @@
-.evidence-list { margin: 12px 0 0; }
-.evidence-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; margin-top: 12px; padding-top: 12px; border-top: .5px solid var(--line); }
-.evidence-item dt { font-weight: 600; }
-.evidence-item dd { margin: 0; }
-.evidence-item .evidence-text { grid-column: 1 / -1; color: var(--ink-muted); white-space: pre-wrap; overflow-wrap: anywhere; }

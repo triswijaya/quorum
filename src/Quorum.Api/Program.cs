@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Quorum.Api.Data;
@@ -17,11 +18,23 @@ builder.Services.AddHealthChecks().AddDbContextCheck<QuorumDbContext>();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-if (!builder.Environment.IsProduction())
+// Callers sign in at /api/auth/login and send the token they get as "Authorization: Bearer ...".
+// Tests also accept the X-Persona-Id header, so they can act as any user without a token.
+if (builder.Environment.IsEnvironment("Testing"))
 {
+    const string Smart = "Smart";
     builder.Services
-        .AddAuthentication(PersonaAuthenticationHandler.SchemeName)
-        .AddScheme<AuthenticationSchemeOptions, PersonaAuthenticationHandler>(PersonaAuthenticationHandler.SchemeName, null);
+        .AddAuthentication(Smart)
+        .AddPolicyScheme(Smart, null, options => options.ForwardDefaultSelector = context =>
+            context.Request.Headers.ContainsKey("Authorization")
+                ? BearerTokenDefaults.AuthenticationScheme
+                : PersonaAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, PersonaAuthenticationHandler>(PersonaAuthenticationHandler.SchemeName, null)
+        .AddBearerToken();
+}
+else
+{
+    builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
 }
 
 // Every endpoint requires a persona unless it opts out with [AllowAnonymous].

@@ -51,9 +51,9 @@ public static class DemoData
         // Fixed seed so every fresh database shows the same assessment scores.
         var assessmentScores = new Random(2027);
 
-        var hiringManager = new User { DisplayName = "Maya Hartono", Role = Role.HiringManager };
-        var interviewerA = new User { DisplayName = "Rizal Pratama", Role = Role.Interviewer };
-        var interviewerB = new User { DisplayName = "Sari Wulandari", Role = Role.Interviewer };
+        var hiringManager = new User { DisplayName = "Maya Hartono", Email = "maya@quorum.example", Role = Role.HiringManager };
+        var interviewerA = new User { DisplayName = "Rizal Pratama", Email = "rizal@quorum.example", Role = Role.Interviewer };
+        var interviewerB = new User { DisplayName = "Sari Wulandari", Email = "sari@quorum.example", Role = Role.Interviewer };
 
         var campaign = new Campaign
         {

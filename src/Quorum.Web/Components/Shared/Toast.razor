@@ -1,6 +1,9 @@
 @implements IDisposable
 
-<div class="toast" role="status" aria-live="polite" hidden="@(_message is null)">@_message</div>
+@if (_message is not null)
+{
+    <div class="toast" role="status"><Icon Name="check" /><span>@_message</span></div>
+}
 
 @code {
     private string? _message;
@@ -15,7 +18,7 @@
         StateHasChanged();
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(3), hide.Token);
+            await Task.Delay(TimeSpan.FromSeconds(3.2), hide.Token);
             _message = null;
             StateHasChanged();
         }
