@@ -57,41 +57,48 @@ The rules Quorum enforces, the API contract, the database schema and the testing
 
 All data in this project is fictional.
 
-## Local setup
+## Run it locally
 
-Requirements: .NET 10 SDK and Docker.
+**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.100 or newer, check with `dotnet --version`), [Docker](https://docs.docker.com/get-started/get-docker/) running, and these ports free: 5433 (database), 5180 (API), 5009 (web app). No other setup: the local database password and the connection string already match.
+
+Run these from the repository root. Each `dotnet run` needs its own terminal, and the first one must stay open.
 
 1. Start PostgreSQL:
    ```bash
-   cp .env.example .env        # then set your own POSTGRES_PASSWORD
    docker compose up -d --wait
    ```
-2. Point the API at it (stored in user secrets, outside the repo):
-   ```bash
-   dotnet user-secrets set "ConnectionStrings:Quorum" \
-     "Host=localhost;Port=5433;Database=quorum;Username=quorum;Password=<your POSTGRES_PASSWORD>" \
-     --project src/Quorum.Api
-   ```
-3. Restore local tools:
-   ```bash
-   dotnet tool restore
-   ```
-4. Run the API and the web app, each in its own terminal:
+2. Start the API (first terminal). It applies the migrations and loads the demo data on startup:
    ```bash
    dotnet run --project src/Quorum.Api --launch-profile http
+   ```
+   Wait for `Now listening on: http://localhost:5180`. Opening http://localhost:5180/health should say `Healthy`.
+3. Start the web app (second terminal). It opens your browser at http://localhost:5009:
+   ```bash
    dotnet run --project src/Quorum.Web --launch-profile http
    ```
-   In Development the API applies migrations and seeds demo data on startup (skipped when data exists). Open http://localhost:5009 and sign in with a demo account (the sign-in page lists them and the shared password). The Hiring manager starts on the Overview, an Interviewer on My tasks.
+4. Sign in with a demo account. The sign-in page lists them, and you can click one:
 
-   If you ran an earlier version, reset the local database first so the seed can add the demo accounts: `docker compose down -v`, then `docker compose up -d`.
+   | Account | Role | Starts on |
+   |---|---|---|
+   | maya@quorum.example | Hiring manager | Overview |
+   | rizal@quorum.example | Interviewer | My tasks |
+   | sari@quorum.example | Interviewer | My tasks |
 
-   Demo accounts (password `quorum-demo`):
+   The password is `quorum-demo`. To see the blind evaluation, submit an evaluation as one interviewer, then sign in as the other: the first one's evaluation stays sealed until the second submits.
 
-   | Account | Role |
-   |---|---|
-   | maya@quorum.example | Hiring manager |
-   | rizal@quorum.example | Interviewer |
-   | sari@quorum.example | Interviewer |
+To stop, press Ctrl+C in both terminals, then `docker compose stop` (the data is kept). To start from clean demo data: `docker compose down -v`, then step 1 again.
+
+### If something goes wrong
+
+| What you see | Why, and what to do |
+|---|---|
+| `docker: command not found`, or `Cannot connect to the Docker daemon` | Docker is not installed or not running. Start Docker Desktop (or the Docker engine) and repeat step 1. |
+| `Bind for ...:5433 failed: port is already allocated` | Another program uses that port. Find it with `lsof -i :5433` (macOS, Linux) or `netstat -ano \| findstr :5433` (Windows) and stop it. The same goes for 5180 and 5009. |
+| `A compatible .NET SDK was not found` | Install the .NET 10 SDK. `global.json` accepts 10.0.100 or newer. |
+| The sign-in page says the API is not reachable | The API in step 2 is not running yet (or stopped). Start it, then reload the page. |
+| The API stops with `password authentication failed`, or sign-in rejects every demo account | The database volume is from an earlier version or another password. Run `docker compose down -v`, then steps 1 and 2 again. |
+| The API logs one `fail:` line about `__EFMigrationsHistory` on its first start | Normal. The empty database has no migration history yet, and the API creates it right after. |
+| You use your own password in a `.env` file | Also run `dotnet user-secrets set "ConnectionStrings:Quorum" "Host=127.0.0.1;Port=5433;Database=quorum;Username=quorum;Password=<your password>" --project src/Quorum.Api` so the API uses it. |
 
 ## Tests
 
@@ -99,4 +106,4 @@ Requirements: .NET 10 SDK and Docker.
 dotnet test
 ```
 
-Integration tests start their own PostgreSQL container, so Docker must be running. They do not touch the local development database.
+Docker must be running: the integration tests start their own PostgreSQL container (the first run downloads the `postgres:17` image, so it needs internet and takes a minute longer). They do not touch the local development database.

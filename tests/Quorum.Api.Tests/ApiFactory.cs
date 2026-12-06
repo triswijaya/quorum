@@ -9,7 +9,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17").Build();
 
-    public async ValueTask InitializeAsync() => await _database.StartAsync();
+    public async ValueTask InitializeAsync()
+    {
+        try
+        {
+            await _database.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                "The integration tests start a PostgreSQL container, but Docker is not reachable. Start Docker (Docker Desktop or the Docker engine) and run the tests again.", ex);
+        }
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder
