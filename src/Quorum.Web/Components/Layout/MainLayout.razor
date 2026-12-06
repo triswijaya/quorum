@@ -1,27 +1,8 @@
 @inherits LayoutComponentBase
 
-<MudThemeProvider Theme="QuorumTheme.Theme" />
-<MudPopoverProvider />
-<MudDialogProvider />
-<MudSnackbarProvider />
-
-<p class="sandbox-banner" role="note"><strong>Sandbox</strong> with fictional data. Persona switching is not authentication.</p>
-<header class="top-bar">
-    <div class="top-bar-inner">
-        <a class="brand" href="/">
-            @* Two of three ballots in: the quorum idea, reused for evaluation counts. *@
-            <span class="brand-mark" aria-hidden="true">
-                <span class="tally-dots"><i class="pip pip-filled"></i><i class="pip pip-filled"></i><i class="pip"></i></span>
-            </span>
-            Quorum
-        </a>
-        <PersonaSwitcher />
-    </div>
-</header>
-
-<main>
-    @Body
-</main>
+<AuthGate Require="true">
+    <Shell>@Body</Shell>
+</AuthGate>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

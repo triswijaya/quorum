@@ -1,15 +1,15 @@
-<span class="recommendation-badge @(IsPositive ? "recommendation-yes" : "recommendation-no")">@Label</span>
+<span class="chip @(Value is "Yes" or "StrongYes" ? "rec-yes" : "rec-no")">@Label</span>
 
 @code {
     [Parameter, EditorRequired]
     public string Value { get; set; } = string.Empty;
 
-    private bool IsPositive => Value is "Yes" or "StrongYes";
-
-    private string Label => Value switch
+    public static string LabelOf(string value) => value switch
     {
         "StrongNo" => "Strong no",
         "StrongYes" => "Strong yes",
-        _ => Value,
+        _ => value,
     };
+
+    private string Label => LabelOf(Value);
 }

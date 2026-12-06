@@ -4,14 +4,22 @@ namespace Quorum.Web.Api;
 
 public sealed record CandidateList(string CampaignName, int RequiredEvaluations, List<CandidateRow> Candidates);
 
+/// <param name="StillToSubmit">Interviewers who have not submitted yet. Filled for the hiring manager only.</param>
 public sealed record CandidateRow(
     Guid Id,
     string FullName,
+    string Email,
     string Stage,
+    string? AssessmentStatus,
+    DateTimeOffset? AssessmentCompletedAt,
     int SubmittedCount,
     int RequiredCount,
     string? Outcome,
-    string? MyEvaluationStatus);
+    string? MyEvaluationStatus,
+    string? MyRecommendation,
+    DateTimeOffset? MyUpdatedAt,
+    DateTimeOffset? MySubmittedAt,
+    List<string> StillToSubmit);
 
 public sealed record CandidateDetail(
     Guid Id,

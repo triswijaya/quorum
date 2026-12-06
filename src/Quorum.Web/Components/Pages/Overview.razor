@@ -1,0 +1,132 @@
+@page "/overview"
+@inject ApiClient Api
+@inject AuthState Auth
+@inject WorkState Work
+@inject NavigationManager Nav
+
+<PageTitle>Overview · Quorum</PageTitle>
+
+@if (_error)
+{
+    <div class="alert" role="alert">The overview could not be loaded. Check that the API is running, then reload the page.</div>
+}
+else if (_list is null)
+{
+    <p class="muted" role="status">Loading…</p>
+}
+else
+{
+    var all = _list.Candidates;
+    var decided = all.Where(c => c.Stage == "Decided").ToList();
+    var ready = all.Where(c => c.Stage == "ReadyForDecision").ToList();
+    var waiting = all.Where(c => c.Stage == "AwaitingEvaluations").ToList();
+    (string Stage, string Key, string Label, string Note, string Color, string Icon)[] cards =
+    [
+        ("AwaitingAssessment", "assessment", "Awaiting assessment", "Assessment result pending.", "var(--c-assessment)", "clock"),
+        ("AwaitingEvaluations", "collecting", "Collecting evaluations", waiting.Count == 0 ? "All evaluations are up to date." : "Awaiting independent feedback.", "var(--c-collecting)", "doc"),
+        ("ReadyForDecision", "ready", "Ready for decision", ready.Count == 0 ? "No decisions pending." : "Waiting for your decision.", ready.Count == 0 ? "var(--c-collecting)" : "var(--c-ready)", "gavel"),
+        ("Decided", "decided", "Decided", string.Empty, "var(--c-decided)", "check"),
+    ];
+
+    <div class="page-head">
+        <div>
+            <h1 tabindex="-1">Overview</h1>
+            <p>@_list.CampaignName · @Pipeline.Plural(all.Count, "candidate") · @(all.Count - decided.Count) in progress</p>
+        </div>
+    </div>
+    <div class="stack">
+        <div class="stats">
+            @foreach (var card in cards)
+            {
+                var count = all.Count(c => c.Stage == card.Stage);
+                <section class="card stat @(card.Key == "ready" && count > 0 ? "stat-action" : null)" style="--stat:@card.Color" aria-labelledby="stat-@card.Key">
+                    <span class="stat-icon" aria-hidden="true"><Icon Name="@card.Icon" /></span>
+                    <h2 class="label" id="stat-@card.Key">@card.Label</h2>
+                    <p class="big num">@count</p>
+                    <p class="note">
+                        @if (card.Key == "decided")
+                        {
+                            @for (var i = 0; i < Stages.Outcomes.Length; i++)
+                            {
+                                var outcome = Stages.Outcomes[i];
+                                if (i > 0) { <span aria-hidden="true"> · </span> }
+                                <a class="outcome-link" href="/candidates?stage=@outcome.ToLowerInvariant()" aria-label="View @outcome.ToLowerInvariant() candidates">@decided.Count(c => c.Outcome == outcome) @outcome.ToLowerInvariant()</a>
+                            }
+                        }
+                        else
+                        {
+                            @card.Note
+                        }
+                    </p>
+                    <a class="linklike" href="/candidates?stage=@card.Key">View candidates<span class="sr-only"> that are @card.Label.ToLowerInvariant()</span></a>
+                </section>
+            }
+        </div>
+        <div class="grid-2">
+            <section class="card cq decision-queue" aria-labelledby="wd-h">
+                <div class="card-head"><h2 id="wd-h">Waiting for your decision</h2><span class="count num">@ready.Count</span></div>
+                @if (ready.Count > 0)
+                {
+                    <ul class="tasks" role="list">
+                        @foreach (var c in ready)
+                        {
+                            <li class="task">
+                                <Avatar Name="@c.FullName" />
+                                <div class="task-main"><strong>@c.FullName</strong><p>@c.SubmittedCount of @c.RequiredCount evaluations submitted</p></div>
+                                <div class="task-side"><a class="btn btn-primary btn-sm" href="/candidates/@c.Id">Review and decide<span class="sr-only"> for @c.FullName</span></a></div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="empty empty-sm"><p>Nothing is waiting for your decision.</p></div>
+                }
+            </section>
+            <section class="card cq" aria-labelledby="wi-h">
+                <div class="card-head"><h2 id="wi-h">Waiting on interviewers</h2><span class="count num">@waiting.Count</span></div>
+                @if (waiting.Count > 0)
+                {
+                    <ul class="tasks" role="list">
+                        @foreach (var c in waiting)
+                        {
+                            <li class="task">
+                                <Avatar Name="@c.FullName" />
+                                <div class="task-main"><strong>@c.FullName</strong><p>Still to submit: @string.Join(", ", c.StillToSubmit)</p></div>
+                                <div class="task-side"><a class="btn btn-sm" href="/candidates/@c.Id">View<span class="sr-only"> @c.FullName</span></a></div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="queue-empty"><Icon Name="check" /><div><strong>All caught up</strong><p>No outstanding evaluations.</p></div></div>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private CandidateList? _list;
+    private bool _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsHiringManager)
+        {
+            Nav.NavigateTo("/", replace: true);
+            return;
+        }
+
+        try
+        {
+            _list = await Api.GetCandidatesAsync();
+            Work.Apply(_list);
+        }
+        catch (HttpRequestException)
+        {
+            _error = true;
+        }
+    }
+}

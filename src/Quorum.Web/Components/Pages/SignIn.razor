@@ -1,0 +1,97 @@
+@page "/signin"
+@layout AuthLayout
+@inject ApiClient Api
+@inject AuthState Auth
+@inject IConfiguration Config
+
+<PageTitle>Sign in · Quorum</PageTitle>
+
+<div class="signin">
+    <div class="signin-card">
+        <div class="signin-brand"><Logo /></div>
+        <div class="signin-panel">
+            <h1>Sign in</h1>
+            <p class="muted">Evaluate candidates and reach one hiring decision together.</p>
+            <form class="signin-form" @onsubmit="() => SignInAsync(_email, _password)" novalidate>
+                @if (_error is not null)
+                {
+                    <div class="alert" role="alert">@_error</div>
+                }
+                <div class="field">
+                    <label for="email">Email</label>
+                    <input class="input" id="email" type="email" autocomplete="username" required @bind="_email" />
+                </div>
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input class="input" id="password" type="password" autocomplete="current-password" required @bind="_password" />
+                </div>
+                <button class="btn btn-primary" type="submit" disabled="@_busy">Sign in</button>
+            </form>
+        </div>
+        <section class="demo" aria-labelledby="demo-heading">
+            <div class="demo-head">
+                <h2 id="demo-heading">Demo accounts</h2>
+                <p class="muted">Password: <span class="num">@DemoPassword</span></p>
+            </div>
+            <ul class="demo-list" role="list">
+                @foreach (var account in _accounts)
+                {
+                    <li>
+                        <button class="demo-account" type="button" disabled="@_busy" @onclick="() => SignInAsync(account.Email, DemoPassword)">
+                            <Avatar Name="@account.DisplayName" />
+                            <span class="person"><strong>@account.DisplayName</strong><span>@account.RoleLabel · @account.Email</span></span>
+                            <Icon Name="right" />
+                        </button>
+                    </li>
+                }
+            </ul>
+            <p class="meta demo-note">Sandbox · every name and result here is fictional.</p>
+        </section>
+    </div>
+</div>
+
+@code {
+    private List<Persona> _accounts = [];
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string? _error;
+    private bool _busy;
+
+    private string DemoPassword => Config["Auth:DemoPassword"] ?? string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _accounts = await Api.GetPersonasAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "The API is not reachable. Check that it is running, then reload the page.";
+        }
+    }
+
+    private async Task SignInAsync(string email, string password)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var token = await Api.LoginAsync(email, password);
+            Auth.UseToken(token);
+            await Auth.SignInAsync(token, await Api.GetMeAsync());
+        }
+        catch (ApiProblemException problem)
+        {
+            _error = problem.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "The API is not reachable. Check that it is running, then try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

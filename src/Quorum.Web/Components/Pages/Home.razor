@@ -1,0 +1,9 @@
+@page "/"
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+@code {
+    // Each role starts on its own page.
+    protected override void OnInitialized() =>
+        Nav.NavigateTo(Auth.IsHiringManager ? "/overview" : "/tasks", replace: true);
+}

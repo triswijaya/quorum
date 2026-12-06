@@ -1,164 +1,177 @@
-@page "/"
-@implements IDisposable
+@page "/candidates"
 @inject ApiClient Api
-@inject PersonaState Persona
+@inject WorkState Work
+@inject AuthState Auth
+@inject NavigationManager Nav
 
 <PageTitle>Candidates · Quorum</PageTitle>
 
-<header class="campaign-header">
-    <div class="campaign-title">
-        <h1>Candidates</h1>
-        @if (_list is not null)
-        {
-            <p>@_list.CampaignName</p>
-        }
-    </div>
-    @if (_list is not null)
-    {
-        <p class="campaign-requirement"><strong>@_list.RequiredEvaluations</strong> <span>evaluations required</span></p>
-    }
-</header>
-
-<section aria-label="Candidate list" aria-busy="@(Rows is null && !_error ? "true" : "false")">
-    @if (_error)
-    {
-        <div class="card table-state">
-            <div class="alert alert-error" role="alert">
-                <span class="alert-icon" aria-hidden="true">!</span>
-                <p>Candidates could not be loaded. Check that the API is running, then reload.</p>
-            </div>
+@if (_error)
+{
+    <div class="alert" role="alert">The candidates could not be loaded. Check that the API is running, then reload the page.</div>
+}
+else if (_list is null)
+{
+    <p class="muted" role="status">Loading…</p>
+}
+else
+{
+    var rows = Filtered();
+    var filtering = _q.Length > 0 || _stage.Length > 0;
+    <div class="page-head">
+        <div>
+            <h1 tabindex="-1">Candidates</h1>
+            <p>Everyone in @_list.CampaignName. A decision needs @Pipeline.Plural(_list.RequiredEvaluations, "submitted evaluation").</p>
         </div>
-    }
-    else if (Rows is { Count: 0 })
-    {
-        <div class="card table-state"><p class="muted" role="status">No candidates in this campaign yet.</p></div>
-    }
-    else
-    {
-        <div class="card table-card">
-            @if (Rows is null)
+    </div>
+    <div class="card list-card cq">
+        <div class="toolbar" role="search">
+            <label class="search">
+                <span class="sr-only">Search candidates</span>
+                <Icon Name="search" />
+                <input class="input" type="search" placeholder="Search by name or email" value="@_q" @oninput="e => SetFilter(e.Value?.ToString() ?? string.Empty, _stage)" />
+            </label>
+            <label>
+                <span class="sr-only">Stage or decision outcome</span>
+                <select class="select" value="@_stage" @onchange="e => SetFilter(_q, e.Value?.ToString() ?? string.Empty)">
+                    <option value="">All stages</option>
+                    <optgroup label="Pipeline stages">
+                        @foreach (var stage in Stages.All)
+                        {
+                            <option value="@stage.Key">@stage.Label</option>
+                        }
+                    </optgroup>
+                    <optgroup label="Decision outcomes">
+                        <option value="advance">Advanced</option>
+                        <option value="hold">On hold</option>
+                        <option value="reject">Rejected</option>
+                    </optgroup>
+                </select>
+            </label>
+        </div>
+        <div id="results">
+            @if (rows.Count == 0)
             {
-                <span class="sr-only" role="status">Loading candidates</span>
+                <div class="empty" role="status">
+                    <Icon Name="search" />
+                    <h2>No candidates found</h2>
+                    <p>@(filtering ? "Nothing matches these filters. Try another search or clear the filters." : "There are no candidates in this campaign yet.")</p>
+                    @if (filtering)
+                    {
+                        <button class="btn" type="button" @onclick="ClearFilters">Clear filters</button>
+                    }
+                </div>
             }
-            <div class="table-scroll" tabindex="0" role="region" aria-label="Candidates table">
-                <table class="candidate-table @(IsInterviewer ? "with-personal" : null)" aria-hidden="@(Rows is null ? "true" : null)">
+            else
+            {
+                <div class="result-count" role="status">
+                    <span>@Pipeline.Plural(rows.Count, "candidate")</span>
+                    @if (filtering)
+                    {
+                        <button class="linklike" type="button" @onclick="ClearFilters">Clear filters</button>
+                    }
+                </div>
+                <table class="rows">
                     <thead>
                         <tr>
                             <th scope="col">Candidate</th>
                             <th scope="col">Stage</th>
                             <th scope="col">Evaluations</th>
-                            @if (IsInterviewer)
-                            {
-                                <th scope="col">My evaluation</th>
-                            }
+                            <th scope="col">Next step</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @if (Rows is null)
+                        @foreach (var c in rows)
                         {
-                            @for (var i = 0; i < 8; i++)
-                            {
-                                <tr>
-                                    <td><div class="candidate-cell"><span class="skeleton skeleton-avatar"></span><span class="skeleton"></span></div></td>
-                                    <td><span class="skeleton pill-shape"></span></td>
-                                    <td><span class="skeleton short"></span></td>
-                                    @if (IsInterviewer)
-                                    {
-                                        <td><span class="skeleton short pill-shape"></span></td>
-                                    }
-                                </tr>
-                            }
-                        }
-                        else
-                        {
-                            @foreach (var row in Rows)
-                            {
-                                <tr>
-                                    <th scope="row">
-                                        <a class="candidate-link" href="candidates/@row.Id">
-                                            <Avatar Name="@row.FullName" />
-                                            <span>@row.FullName</span>
-                                            <i class="row-chevron" aria-hidden="true"></i>
-                                        </a>
-                                    </th>
-                                    <td><StageChip Stage="@row.Stage" Outcome="@row.Outcome" /></td>
-                                    <td><Tally Submitted="row.SubmittedCount" Required="row.RequiredCount" /></td>
-                                    @if (IsInterviewer)
-                                    {
-                                        <td>
-                                            @if (row.Stage == "AwaitingAssessment")
-                                            {
-                                                <span aria-label="Not applicable">—</span>
-                                            }
-                                            else
-                                            {
-                                                <EvaluationChip Status="@row.MyEvaluationStatus" />
-                                            }
-                                        </td>
-                                    }
-                                </tr>
-                            }
+                            var (text, mine) = Pipeline.NextStep(c, Auth.IsHiringManager);
+                            var href = $"/candidates/{c.Id}{BackQuery}";
+                            <tr @onclick="() => Nav.NavigateTo(href)">
+                                <td class="c-name">
+                                    <a class="cand cand-link" href="@href">
+                                        <Avatar Name="@c.FullName" />
+                                        <span class="person"><strong>@c.FullName</strong><span>@c.Email</span></span>
+                                    </a>
+                                </td>
+                                <td class="c-stage"><StageChip Stage="@c.Stage" Outcome="@c.Outcome" /></td>
+                                <td class="c-evals"><Pips Count="@c.SubmittedCount" Required="@c.RequiredCount" /></td>
+                                <td class="next @(mine ? "next-mine" : null)">@text</td>
+                            </tr>
                         }
                     </tbody>
                 </table>
-            </div>
+            }
         </div>
-    }
-</section>
+    </div>
+}
 
 @code {
     private CandidateList? _list;
     private bool _error;
-    private CancellationTokenSource? _loading;
+    private string _q = string.Empty;
+    private string _stage = string.Empty;
+    private (string, string)? _pushed;
 
-    private List<CandidateRow>? Rows => _list?.Candidates;
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Q { get; set; }
 
-    private bool IsInterviewer => Persona.Current?.Role == "Interviewer";
+    [SupplyParameterFromQuery(Name = "stage")]
+    public string? Stage { get; set; }
+
+    private string BackQuery =>
+        (_q.Length, _stage.Length) switch
+        {
+            (0, 0) => string.Empty,
+            _ => "?" + string.Join('&', new[] { _q.Length > 0 ? $"q={Uri.EscapeDataString(_q)}" : null, _stage.Length > 0 ? $"stage={_stage}" : null }.OfType<string>()),
+        };
 
     protected override async Task OnInitializedAsync()
     {
-        Persona.Changed += OnPersonaChanged;
-        if (Persona.Current is not null)
-        {
-            await LoadAsync();
-        }
-    }
-
-    // The persona switcher selects the first persona after this page starts, and again whenever the user switches.
-    private void OnPersonaChanged() => _ = InvokeAsync(async () =>
-    {
-        _list = null;
-        StateHasChanged();
-        await LoadAsync();
-        StateHasChanged();
-    });
-
-    private async Task LoadAsync()
-    {
-        // A newer load (after a persona switch) replaces this one, so a slow response for the
-        // previous persona can never overwrite what the current persona is allowed to see.
-        _loading?.Cancel();
-        var loading = _loading = new CancellationTokenSource();
         try
         {
-            var list = await Api.GetCandidatesAsync(loading.Token);
-            if (loading == _loading)
-            {
-                (_list, _error) = (list, false);
-            }
+            _list = await Api.GetCandidatesAsync();
+            Work.Apply(_list);
         }
-        catch (OperationCanceledException) when (loading.IsCancellationRequested)
-        {
-        }
-        catch (HttpRequestException) when (loading == _loading)
+        catch (HttpRequestException)
         {
             _error = true;
         }
     }
 
-    public void Dispose()
+    // The filters live in the URL so a link such as /candidates?stage=ready works. Typing keeps its own
+    // copy, and the URL is only adopted when it changes from outside, such as a click on the sidebar.
+    protected override void OnParametersSet()
     {
-        Persona.Changed -= OnPersonaChanged;
-        _loading?.Cancel();
+        var incoming = (Q ?? string.Empty, Stage ?? string.Empty);
+        if (_pushed != incoming)
+        {
+            (_q, _stage) = incoming;
+            _pushed = incoming;
+        }
+    }
+
+    private void SetFilter(string q, string stage)
+    {
+        (_q, _stage) = (q, stage);
+        _pushed = (q, stage);
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["q"] = q.Length > 0 ? q : null,
+            ["stage"] = stage.Length > 0 ? stage : null,
+        }), replace: true);
+    }
+
+    private void ClearFilters() => SetFilter(string.Empty, string.Empty);
+
+    private List<CandidateRow> Filtered()
+    {
+        var q = _q.Trim();
+        return _list!.Candidates.Where(c =>
+            (_stage.Length == 0
+                || (Stages.Outcomes.Any(o => o.Equals(_stage, StringComparison.OrdinalIgnoreCase))
+                    ? c.Outcome is not null && c.Outcome.Equals(_stage, StringComparison.OrdinalIgnoreCase)
+                    : Stages.Of(c.Stage).Key == _stage))
+            && (q.Length == 0
+                || c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || c.Email.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
     }
 }

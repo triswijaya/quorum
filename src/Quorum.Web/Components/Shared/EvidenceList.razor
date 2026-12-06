@@ -1,15 +1,14 @@
-@* One row per rubric criterion: score and the written evidence. Missing values show as a dash. *@
-<dl class="evidence-list">
+<ul class="evidence" role="list">
     @foreach (var criterion in Criteria)
     {
         var rating = Ratings.Find(r => r.CriterionId == criterion.Id);
-        <div class="evidence-item">
-            <dt>@criterion.Name</dt>
-            <dd><span class="score-pill">@(rating?.Score?.ToString() ?? "–") / 4</span></dd>
-            <dd class="evidence-text">@(rating?.Evidence ?? "No evidence yet.")</dd>
-        </div>
+        <li>
+            <span class="crit">@criterion.Name</span>
+            <span class="pts num">@(rating?.Score?.ToString() ?? "–") / 4</span>
+            <p>@(rating?.Evidence ?? "No evidence.")</p>
+        </li>
     }
-</dl>
+</ul>
 
 @code {
     [Parameter, EditorRequired]

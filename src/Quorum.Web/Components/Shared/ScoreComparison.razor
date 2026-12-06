@@ -1,0 +1,77 @@
+@* Side-by-side view of submitted evaluations. Scores are descriptive: a gap or a split only flags a difference, it never decides. *@
+@{
+    var recommendations = Columns.Select(c => c.Evaluation.Recommendation).OfType<string>().ToList();
+    static bool Positive(string v) => v is "Yes" or "StrongYes";
+    var disagree = recommendations.Any(Positive) && recommendations.Any(v => !Positive(v));
+}
+
+<div class="review-summary">
+    <div class="review-title">
+        <h3>Interviewer recommendations</h3>
+        @if (disagree)
+        {
+            <span class="split">Mixed recommendations</span>
+        }
+    </div>
+    <div class="review-grid">
+        @foreach (var (name, evaluation) in Columns)
+        {
+            <div class="review-person">
+                <Avatar Name="@evaluation.ReviewerName" />
+                <span class="person"><strong>@name</strong><span>@(evaluation.SubmittedAt is { } at ? Format.Date(at) : null)</span></span>
+                @if (evaluation.Recommendation is { } recommendation)
+                {
+                    <RecommendationBadge Value="@recommendation" />
+                }
+            </div>
+        }
+    </div>
+    @if (disagree)
+    {
+        <p class="review-warning">Interviewers disagree on moving this candidate forward. Review the evidence before deciding.</p>
+    }
+</div>
+
+@foreach (var criterion in Criteria)
+{
+    var given = Columns.Select(c => c.Evaluation.Ratings.Find(r => r.CriterionId == criterion.Id)?.Score).OfType<int>().ToList();
+    var average = given.Count > 0 ? given.Average().ToString("0.0") : "–";
+    var gap = given.Count > 1 && given.Max() - given.Min() >= 2;
+    <section class="criterion-review">
+        <div class="review-title">
+            <h3>@criterion.Name @if (gap) { <span class="split">Score gap</span> }</h3>
+            <span class="meta">Average <b class="num">@average / 4</b></span>
+        </div>
+        <div class="review-grid">
+            @foreach (var (name, evaluation) in Columns)
+            {
+                var rating = evaluation.Ratings.Find(r => r.CriterionId == criterion.Id);
+                <div class="review-cell">
+                    <div class="review-score">
+                        <strong>@name</strong>
+                        <span class="score-inline num">
+                            @(rating?.Score?.ToString() ?? "–") / 4
+                            <span class="blocks" aria-hidden="true">
+                                @for (var i = 1; i <= 4; i++)
+                                {
+                                    <i class="@(i <= rating?.Score ? "on" : null)"></i>
+                                }
+                            </span>
+                        </span>
+                    </div>
+                    <p>@(rating?.Evidence ?? "No evidence recorded.")</p>
+                </div>
+            }
+        </div>
+    </section>
+}
+<p class="split-note">Scores are descriptive, not an automatic hiring decision. A score gap flags a difference of 2 or more points.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public List<CriterionView> Criteria { get; set; } = [];
+
+    /// <summary>One column per submitted evaluation, labelled with the name shown above it.</summary>
+    [Parameter, EditorRequired]
+    public List<(string Name, EvaluationView Evaluation)> Columns { get; set; } = [];
+}

@@ -1,65 +1,60 @@
 @using System.Net
 @inject ApiClient Api
 
-<section class="card decision-card" aria-labelledby="decision-heading">
-    <h2 class="card-heading" id="decision-heading">Decision</h2>
+<section class="card" id="decision" aria-labelledby="dec-h" tabindex="-1">
+    <div class="card-head"><h2 id="dec-h">Record a decision</h2></div>
     <form @onsubmit="ConfirmAsync" novalidate>
-        @{ var outcomeError = ErrorFor("outcome"); }
-        <fieldset>
-            <legend>Outcome</legend>
-            <div class="segmented-control" style="--count: 3">
-                @foreach (var outcome in Outcomes)
+        <div class="card-body stack">
+            @{ var outcomeError = ErrorFor("outcome"); }
+            <fieldset>
+                <legend class="legend">Outcome</legend>
+                <div class="seg" style="--n:3" role="radiogroup" aria-label="Outcome"
+                     aria-invalid="@(outcomeError is null ? null : "true")" aria-describedby="@(outcomeError is null ? null : "err-outcome")">
+                    @foreach (var outcome in Stages.Outcomes)
+                    {
+                        <label>
+                            <input type="radio" name="outcome" value="@outcome" checked="@(_outcome == outcome)" @onchange="() => _outcome = outcome" />
+                            <span>@outcome</span>
+                        </label>
+                    }
+                </div>
+                @if (outcomeError is not null)
                 {
-                    <label class="segmented-option">
-                        <input type="radio" name="outcome" value="@outcome" checked="@(_outcome == outcome)"
-                               aria-invalid="@(outcomeError is null ? null : "true")"
-                               aria-describedby="@(outcomeError is null ? null : "outcome-error")"
-                               @onchange="() => _outcome = outcome" />
-                        <span>@outcome</span>
-                    </label>
+                    <p class="error" id="err-outcome">@outcomeError</p>
+                }
+            </fieldset>
+
+            @{ var rationaleError = ErrorFor("rationale"); }
+            <div class="field">
+                <label for="rationale">Rationale</label>
+                <textarea class="input" id="rationale" rows="4" maxlength="@MaxRationaleLength"
+                          aria-invalid="@(rationaleError is null ? null : "true")"
+                          aria-describedby="rat-hint @(rationaleError is null ? null : "err-rat")"
+                          @bind="_rationale" @bind:event="oninput"></textarea>
+                <div class="hint" id="rat-hint">
+                    <span>Explain the decision in terms of the evidence.</span>
+                    <span class="num">@_rationale.Length / @MaxRationaleLength</span>
+                </div>
+                @if (rationaleError is not null)
+                {
+                    <p class="error" id="err-rat">@rationaleError</p>
                 }
             </div>
-            @if (outcomeError is not null)
-            {
-                <p class="field-error" id="outcome-error">@outcomeError</p>
-            }
-        </fieldset>
 
-        @{ var rationaleError = ErrorFor("rationale"); }
-        <div class="field">
-            <label for="rationale">Rationale</label>
-            <textarea id="rationale" maxlength="@MaxRationaleLength" rows="4"
-                      aria-describedby="rationale-help rationale-count @(rationaleError is null ? null : "rationale-error")"
-                      aria-invalid="@(rationaleError is null ? null : "true")"
-                      @bind="_rationale" @bind:event="oninput"></textarea>
-            <div class="field-details">
-                <span id="rationale-help">Explain the decision in terms of the evidence.</span>
-                <span class="character-count data" id="rationale-count">@_rationale.Length / @MaxRationaleLength</span>
-            </div>
-            @if (rationaleError is not null)
+            @if (_conflict is not null)
             {
-                <p class="field-error" id="rationale-error">@rationaleError</p>
+                <div class="alert" role="alert">
+                    @_conflict <button type="button" class="btn btn-sm" @onclick="OnChanged">Reload</button>
+                </div>
+            }
+            @if (_summary is not null)
+            {
+                <div class="alert" role="alert">@_summary</div>
             }
         </div>
-
-        @if (_conflict is not null)
-        {
-            <div class="alert alert-warning" role="alert">
-                <span class="alert-icon" aria-hidden="true">!</span>
-                <p>@_conflict</p>
-                <button type="button" class="button button-neutral alert-action" @onclick="OnChanged">Reload</button>
-            </div>
-        }
-        @if (_summary is not null)
-        {
-            <div class="alert alert-error" role="alert">
-                <span class="alert-icon" aria-hidden="true">!</span>
-                <p>@_summary</p>
-            </div>
-        }
-
-        <div class="decision-actions">
-            <button type="submit" class="button button-primary" disabled="@_busy">Record decision</button>
+        <div class="form-foot">
+            <p class="muted">A decision is final and closes evaluations.</p>
+            <div class="actions"><button type="submit" class="btn btn-primary" disabled="@_busy">Record decision</button></div>
         </div>
     </form>
 </section>
@@ -72,8 +67,6 @@
 
 @code {
     private const int MaxRationaleLength = 2000;
-
-    private static readonly string[] Outcomes = ["Advance", "Hold", "Reject"];
 
     private string? _outcome;
     private string _rationale = string.Empty;

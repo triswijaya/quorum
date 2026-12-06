@@ -1,183 +1,219 @@
 @page "/candidates/{Id:guid}"
-@implements IDisposable
 @inject ApiClient Api
-@inject PersonaState Persona
+@inject AuthState Auth
+@inject WorkState Work
+@inject IJSRuntime JS
 
 <PageTitle>@(_candidate?.FullName ?? "Candidate") · Quorum</PageTitle>
 
-<a class="back-link" href="/"><span aria-hidden="true">←</span> All candidates</a>
+<a class="back" href="@BackHref"><Icon Name="back" /> Candidates</a>
 
 @if (_notFound)
 {
-    <div class="card"><p class="muted" role="status">This candidate doesn't exist. Go back to all candidates.</p></div>
+    <div class="card empty">
+        <Icon Name="search" />
+        <h1 tabindex="-1">Candidate not found</h1>
+        <p>This candidate doesn't exist or was removed.</p>
+        <a class="btn" href="/candidates">Back to candidates</a>
+    </div>
 }
 else if (_error)
 {
-    <div class="alert alert-error" role="alert">
-        <span class="alert-icon" aria-hidden="true">!</span>
-        <p>The candidate could not be loaded. Check that the API is running, then reload.</p>
-    </div>
+    <div class="alert" role="alert">This candidate could not be loaded. Check that the API is running, then reload the page.</div>
 }
-else if (_candidate is not { } c)
+else if (_candidate is null)
 {
-    <p class="sr-only" role="status">Loading candidate</p>
-    <div class="candidate-header" aria-hidden="true">
-        <div class="candidate-identity"><span class="skeleton skeleton-avatar"></span><span class="skeleton"></span></div>
-    </div>
+    <p class="muted" role="status">Loading…</p>
 }
 else
 {
-    <header class="candidate-header">
-        <div class="candidate-identity">
-            <Avatar Name="@c.FullName" />
+    var c = _candidate;
+    var hm = Auth.IsHiringManager;
+    var my = c.MyEvaluation;
+    var mySubmitted = my?.Status == "Submitted";
+    var assessed = c.Assessment?.Status == "Completed";
+    var (tone, title, body, action, target) = Guide();
+    var columns = new List<(string Name, EvaluationView Evaluation)>();
+    if (mySubmitted)
+    {
+        columns.Add(("You", my!));
+    }
+
+    columns.AddRange((c.TeamEvaluations ?? []).Select(e => (e.ReviewerName, e)));
+
+    <div class="page-head">
+        <div class="profile">
+            <Avatar Name="@c.FullName" Class="avatar-lg" />
             <div>
-                <h1>@c.FullName</h1>
+                <h1 tabindex="-1">@c.FullName</h1>
                 <p>@c.Email</p>
+                <StageChip Stage="@c.Stage" Outcome="@c.Decision?.Outcome" />
             </div>
         </div>
-        <div class="candidate-meta">
-            <StageChip Stage="@c.Stage" Outcome="@c.Decision?.Outcome" />
-            <div class="candidate-tally"><Tally Submitted="c.SubmittedCount" Required="c.RequiredCount" Large="true" /></div>
-        </div>
-    </header>
+    </div>
 
-    <div class="candidate-layout">
-        <div class="evaluation-column">
+    <div class="candidate-section-label" id="progress-label">Hiring progress</div>
+    <section class="card progress-panel" aria-labelledby="progress-label">
+        @{
+            var evaluated = c.SubmittedCount >= c.RequiredCount;
+            bool[] done = [assessed, evaluated && assessed, c.Decision is not null];
+            var current = Array.IndexOf(done, false);
+            (string Name, string Detail)[] steps =
+            [
+                ("Assessment", assessed && c.Assessment?.CompletedAt is { } completedAt ? $"Completed {Format.Date(completedAt)}" : AssessmentLabel(c.Assessment?.Status)),
+                ("Evaluations", $"{c.SubmittedCount} of {c.RequiredCount} submitted"),
+                ("Decision", c.Decision?.Outcome ?? (evaluated && assessed ? "Ready" : "Not yet")),
+            ];
+        }
+        <ol class="steps" role="list">
+            @for (var i = 0; i < steps.Length; i++)
+            {
+                var state = done[i] ? "done" : i == current ? "current" : "upcoming";
+                <li class="step step-@state" aria-current="@(state == "current" ? "step" : null)">
+                    <span class="step-dot" aria-hidden="true">@if (done[i]) { <Icon Name="tick" /> } else { @(i + 1) }</span>
+                    <div class="step-text"><strong>@steps[i].Name</strong><span>@steps[i].Detail</span></div>
+                    <span class="sr-only">(@(state == "done" ? "done" : state == "current" ? "current step" : "not started"))</span>
+                </li>
+            }
+        </ol>
+    </section>
+
+    <section class="card guide guide-@tone candidate-action" aria-label="Next step">
+        <div class="guide-text">
+            <span class="action-kicker">@(tone == "action" ? "Action required" : tone == "done" ? "Completed" : "Current status")</span>
+            <strong>@title</strong>
+            <p>@body</p>
+        </div>
+        @if (action is not null)
+        {
+            <button class="btn btn-primary" type="button" @onclick="() => ScrollTo(target)">@action <span aria-hidden="true">→</span></button>
+        }
+    </section>
+
+    <div class="candidate-section-label review-section-label">Candidate review</div>
+    <div class="layout candidate-review-layout">
+        <div class="stack">
             @if (c.Decision is { } decision)
             {
-                <section class="card recorded-decision">
-                    <h2>Decision</h2>
-                    <span class="outcome-badge outcome-@decision.Outcome.ToLowerInvariant()">@decision.Outcome</span>
-                    <p class="decision-rationale">@decision.Rationale</p>
-                    <p class="muted decision-byline">Recorded by @decision.DecidedByName · <span class="data">@Format.Date(decision.DecidedAt)</span></p>
-                </section>
-            }
-            else if (IsHiringManager && c.Stage == "ReadyForDecision")
-            {
-                <DecisionPanel CandidateId="c.Id" OnNotify="ShowToast" OnChanged="LoadAsync" />
-            }
-            else if (IsHiringManager)
-            {
-                <section class="card decision-pending">
-                    <h2 class="card-heading">Decision</h2>
-                    <p class="muted">A decision needs @c.RequiredCount submitted evaluations. @c.SubmittedCount of @c.RequiredCount so far.</p>
+                <section class="card decision-recorded">
+                    <div class="card-head"><h2>Decision</h2><span class="chip st-@decision.Outcome.ToLowerInvariant()">@decision.Outcome</span></div>
+                    <div class="card-body">
+                        <p class="quote">@decision.Rationale</p>
+                        <p class="meta">Recorded by @decision.DecidedByName · @Format.Date(decision.DecidedAt)</p>
+                    </div>
                 </section>
             }
 
-            @if (!IsHiringManager)
+            @if (!hm && mySubmitted)
             {
-                if (c.MyEvaluation is { Status: "Submitted" } mine)
-                {
-                    <section class="card">
-                        <div class="submission-header"><h2>Your evaluation</h2><EvaluationChip Status="Submitted" /></div>
-                        <p class="muted">Submitted <span class="data">@Format.DateTime(mine.SubmittedAt!.Value)</span></p>
-                        <div class="form-section"><RecommendationBadge Value="@(mine.Recommendation!)" /></div>
-                        <EvidenceList Criteria="c.Criteria" Ratings="mine.Ratings" />
-                    </section>
-                }
-                else if (!c.EvaluationWindowOpen)
-                {
-                    <section class="card">
-                        <h2 class="card-heading">Your evaluation</h2>
-                        <p class="muted">
-                            @(c.Decision is not null
-                                ? "A decision has been recorded, so evaluations are closed."
-                                : "Evaluations open once the assessment is completed.")
-                        </p>
-                    </section>
-                }
-                else
-                {
-                    <EvaluationEditor CandidateId="c.Id"
-                                      Criteria="c.Criteria"
-                                      Evaluation="c.MyEvaluation"
-                                      OnNotify="ShowToast"
-                                      OnSubmitted="LoadAsync"
-                                      OnReloadRequested="LoadAsync" />
-                }
-            }
-
-            <section class="team-evaluations" aria-labelledby="team-heading">
-                <h2 id="team-heading">Team evaluations</h2>
-                @if (!c.TeamVisible && c.SubmittedCount > 0)
-                {
-                    <div class="card sealed-card">
-                        <span class="lock-icon" aria-hidden="true"></span>
-                        <div>
-                            <p><strong>Sealed until you submit your own evaluation.</strong></p>
-                            <p>@c.SubmittedCount of @c.RequiredCount teammates’ evaluations are in.</p>
-                        </div>
-                    </div>
-                }
-                else if (c.TeamEvaluations is not { Count: > 0 } team)
-                {
-                    <div class="card">
-                        <p class="muted">@(c.MyEvaluation?.Status == "Submitted" ? "No other submitted evaluations yet." : "No submitted evaluations yet.")</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="team-list">
-                        @foreach (var evaluation in team)
+                <section class="card cq" id="your-evaluation">
+                    <div class="card-head">
+                        <div><h2>Your evaluation</h2><p>Submitted @(my!.SubmittedAt is { } at ? $"{Format.Date(at)}, {Format.Time(at)}" : null)</p></div>
+                        @if (my.Recommendation is { } recommendation)
                         {
-                            <article class="card">
-                                <header class="reviewer-header">
-                                    <div class="reviewer-identity">
-                                        <Avatar Name="@evaluation.ReviewerName" />
-                                        <h3>@evaluation.ReviewerName</h3>
-                                    </div>
-                                    <RecommendationBadge Value="@(evaluation.Recommendation!)" />
-                                </header>
-                                <EvidenceList Criteria="c.Criteria" Ratings="evaluation.Ratings" />
-                            </article>
+                            <RecommendationBadge Value="@recommendation" />
                         }
                     </div>
-                }
-            </section>
+                    <EvidenceList Criteria="@c.Criteria" Ratings="@my.Ratings" />
+                </section>
+            }
+            else if (!hm && c.EvaluationWindowOpen)
+            {
+                <EvaluationEditor CandidateId="@c.Id" Criteria="@c.Criteria" Evaluation="@my"
+                                  OnNotify="ShowToast" OnSubmitted="ReloadAsync" OnReloadRequested="ReloadAsync" />
+            }
+
+            <div>
+                <div class="stack">
+                    @if (!c.TeamVisible && c.SubmittedCount > 0)
+                    {
+                        <div class="card sealed">
+                            <Icon Name="lock" />
+                            <div>
+                                <strong>Sealed until you submit your own evaluation</strong>
+                                <p>@c.SubmittedCount of @c.RequiredCount teammates' evaluations are in. You'll see them right after you submit, so nobody anchors on someone else's opinion.</p>
+                            </div>
+                        </div>
+                    }
+                    else if (columns.Count == 0)
+                    {
+                        <div class="card empty empty-sm"><Icon Name="inbox" /><p>No submitted evaluations yet.</p></div>
+                    }
+                    else
+                    {
+                        <section class="card" aria-labelledby="cmp-h">
+                            <div class="card-head"><h3 id="cmp-h">Evaluation comparison</h3><p>@Pipeline.Plural(columns.Count, "evaluation")</p></div>
+                            <ScoreComparison Criteria="@c.Criteria" Columns="@columns" />
+                        </section>
+                    }
+                </div>
+            </div>
+
+            @if (hm && c.Stage == "ReadyForDecision")
+            {
+                <DecisionPanel CandidateId="@c.Id" OnNotify="ShowToast" OnChanged="ReloadAsync" />
+            }
         </div>
 
-        <aside class="context-column" aria-label="Candidate context">
-            <section class="card assessment-card">
-                <h2 class="card-heading">Assessment</h2>
-                @if (c.Assessment is { Status: "Completed" } assessment)
-                {
-                    <p class="muted assessment-provider">@assessment.Provider</p>
-                    <div class="assessment-metrics">
-                        @foreach (var (name, score) in assessment.Scores.OrderBy(s => s.Key))
+        <aside class="aside" aria-label="Candidate context">
+            <section class="card">
+                <div class="card-head"><h2>Assessment</h2></div>
+                <div class="card-body">
+                    @if (c.Assessment is { } assessment)
+                    {
+                        <p class="meta assessment-provider">@assessment.Provider</p>
+                    }
+                    @if (assessed && c.Assessment is { } result)
+                    {
+                        @foreach (var (name, value) in result.Scores.OrderBy(s => s.Key, StringComparer.Ordinal))
                         {
-                            var label = char.ToUpperInvariant(name[0]) + name[1..];
-                            <div>
-                                <div class="assessment-metric-label"><span>@label</span><span class="data">@score</span></div>
-                                <progress class="score-bar" max="100" value="@score" aria-label="@label"></progress>
+                            <div class="metric">
+                                <div class="metric-top"><span>@(char.ToUpperInvariant(name[0]) + name[1..])</span><span class="num">@value</span></div>
+                                <div class="bar" role="img" aria-label="@name @value out of 100"><i style="width:@(value)%"></i></div>
                             </div>
                         }
-                    </div>
-                    @if (assessment.CompletedAt is { } completedAt)
-                    {
-                        <p class="muted assessment-date">Completed <time class="data" datetime="@completedAt.ToString("yyyy-MM-dd")">@Format.Date(completedAt)</time></p>
+                        @if (result.CompletedAt is { } completed)
+                        {
+                            <p class="meta metric-foot">Completed @Format.Date(completed)</p>
+                        }
                     }
-                }
-                else
-                {
-                    <p class="muted">Assessment not completed yet. Evaluations open once the result arrives.</p>
-                }
+                    else
+                    {
+                        <p class="muted">@(c.Assessment?.Status == "InProgress" ? "The candidate has started the assessment. Results appear here when it is completed." : "The candidate has not started the assessment yet.")</p>
+                    }
+                </div>
             </section>
-
-            <section class="card">
-                <h2 class="card-heading">Rubric</h2>
-                @foreach (var criterion in c.Criteria)
-                {
-                    <section class="rubric-criterion">
-                        <h3>@criterion.Name</h3>
-                        <ol class="rubric-anchors" role="list">
-                            @for (var i = 0; i < criterion.Anchors.Count; i++)
-                            {
-                                <li><span class="data rubric-score">@(i + 1)</span><span>@criterion.Anchors[i]</span></li>
-                            }
-                        </ol>
-                    </section>
-                }
+            <section class="card rubric">
+                <div class="card-head"><h2>Rubric reference</h2></div>
+                <div class="card-body">
+                    @for (var i = 0; i < c.Criteria.Count; i++)
+                    {
+                        var criterion = c.Criteria[i];
+                        <details>
+                            <summary class="disclosure"><span class="crit-num num" aria-hidden="true">@(i + 1)</span>@criterion.Name</summary>
+                            <ol class="levels" role="list">
+                                @for (var j = 0; j < criterion.Anchors.Count; j++)
+                                {
+                                    <li><b class="num">@(j + 1)</b><span>@criterion.Anchors[j]</span></li>
+                                }
+                            </ol>
+                        </details>
+                    }
+                </div>
             </section>
+            @if (!hm && c.EvaluationWindowOpen && !mySubmitted)
+            {
+                <section class="card note-card">
+                    <div class="card-body">
+                        <h3><Icon Name="info" /> About this evaluation</h3>
+                        <ul>
+                            <li>Score each criterion from 1 to 4.</li>
+                            <li>Back every score with something you saw or heard.</li>
+                            <li>Teammates' evaluations stay hidden until you submit.</li>
+                        </ul>
+                    </div>
+                </section>
+            }
         </aside>
     </div>
 }
@@ -188,63 +224,93 @@ else
     [Parameter]
     public Guid Id { get; set; }
 
+    // Filters of the list the user came from, so "Candidates" leads back to the same view.
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Q { get; set; }
+
+    [SupplyParameterFromQuery(Name = "stage")]
+    public string? Stage { get; set; }
+
     private CandidateDetail? _candidate;
     private bool _error;
     private bool _notFound;
-    private CancellationTokenSource? _loading;
     private Toast? _toast;
 
-    private bool IsHiringManager => Persona.Current?.Role == "HiringManager";
-
-    protected override void OnInitialized() => Persona.Changed += OnPersonaChanged;
+    private string BackHref =>
+        "/candidates" + (string.IsNullOrEmpty(Q) && string.IsNullOrEmpty(Stage)
+            ? string.Empty
+            : "?" + string.Join('&', new[] { string.IsNullOrEmpty(Q) ? null : $"q={Uri.EscapeDataString(Q)}", string.IsNullOrEmpty(Stage) ? null : $"stage={Uri.EscapeDataString(Stage)}" }.OfType<string>()));
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Persona.Current is not null)
-        {
-            await LoadAsync();
-        }
-    }
-
-    // What a persona may see differs (sealed team evaluations), so switching persona reloads the candidate.
-    private void OnPersonaChanged() => _ = InvokeAsync(async () =>
-    {
         _candidate = null;
-        StateHasChanged();
         await LoadAsync();
-        StateHasChanged();
-    });
+    }
 
     private async Task LoadAsync()
     {
-        // A newer load (persona switch) replaces this one, so a slow response for the previous
-        // persona can never show that persona's view, such as unsealed team evaluations.
-        _loading?.Cancel();
-        var loading = _loading = new CancellationTokenSource();
         try
         {
-            var candidate = await Api.GetCandidateAsync(Id, loading.Token);
-            if (loading == _loading)
-            {
-                (_candidate, _error, _notFound) = (candidate, false, false);
-            }
+            (_candidate, _error, _notFound) = (await Api.GetCandidateAsync(Id), false, false);
         }
-        catch (OperationCanceledException) when (loading.IsCancellationRequested)
-        {
-        }
-        catch (HttpRequestException ex) when (loading == _loading)
+        catch (HttpRequestException ex)
         {
             _notFound = ex.StatusCode == System.Net.HttpStatusCode.NotFound;
             _error = !_notFound;
         }
     }
 
+    // After a submit or a decision: what the user may see has changed, and so has the sidebar's task count.
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Work.RefreshAsync();
+    }
+
+    private static string AssessmentLabel(string? status) => status switch
+    {
+        "InProgress" => "In progress",
+        "Completed" => "Completed",
+        _ => "Not started",
+    };
+
+    // What happens next for this candidate and whether the signed-in user is the one to do it.
+    private (string Tone, string Title, string Body, string? Action, string? Target) Guide()
+    {
+        var c = _candidate!;
+        var missing = Math.Max(0, c.RequiredCount - c.SubmittedCount);
+        if (c.Decision is { } decision)
+        {
+            return ("done", $"Decision recorded: {decision.Outcome}", "Evaluations for this candidate are closed.", null, null);
+        }
+
+        if (c.Assessment?.Status != "Completed")
+        {
+            return ("muted", "Waiting for the assessment", "Evaluations open once the assessment result arrives.", null, null);
+        }
+
+        if (Auth.IsHiringManager)
+        {
+            return c.Stage == "ReadyForDecision"
+                ? ("action", "Review evaluations and decide", $"{c.SubmittedCount} of {c.RequiredCount} interviewers have submitted their evaluations.", "Record decision", "decision")
+                : ("muted", $"Waiting for {Pipeline.Plural(missing, "more evaluation")}", $"You can read submitted evaluations now. The decision opens once {c.RequiredCount} are in.", null, null);
+        }
+
+        var my = c.MyEvaluation;
+        if (my?.Status != "Submitted")
+        {
+            return ("action", my is null ? "Write your evaluation" : "Finish and submit your evaluation",
+                "Score each criterion from 1 to 4 and back each score with evidence. Your teammates' evaluations stay hidden until you submit.",
+                my is null ? "Start" : "Continue", "your-evaluation");
+        }
+
+        return missing > 0
+            ? ("muted", "Your evaluation is submitted", $"Waiting for {Pipeline.Plural(missing, "more evaluation")} before the hiring manager can decide.", null, null)
+            : ("done", "Your evaluation is submitted", "The hiring manager can now record a decision.", null, null);
+    }
+
+    private async Task ScrollTo(string? id) => await JS.InvokeVoidAsync("quorumScrollTo", id);
+
     // Not awaited: the toast stays for a few seconds and must not hold up the form.
     private void ShowToast(string message) => _ = _toast?.ShowAsync(message);
-
-    public void Dispose()
-    {
-        Persona.Changed -= OnPersonaChanged;
-        _loading?.Cancel();
-    }
 }
