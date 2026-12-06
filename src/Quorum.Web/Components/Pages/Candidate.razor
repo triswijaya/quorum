@@ -189,6 +189,7 @@ else
     private CandidateDetail? _candidate;
     private bool _error;
     private bool _notFound;
+    private CancellationTokenSource? _loading;
 
     private bool IsHiringManager => Persona.Current?.Role == "HiringManager";
 
@@ -213,20 +214,31 @@ else
 
     private async Task LoadAsync()
     {
-        _error = _notFound = false;
+        // A newer load (persona switch) replaces this one, so a slow response for the previous
+        // persona can never show that persona's view, such as unsealed team evaluations.
+        _loading?.Cancel();
+        var loading = _loading = new CancellationTokenSource();
         try
         {
-            _candidate = await Api.GetCandidateAsync(Id);
+            var candidate = await Api.GetCandidateAsync(Id, loading.Token);
+            if (loading == _loading)
+            {
+                (_candidate, _error, _notFound) = (candidate, false, false);
+            }
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (OperationCanceledException) when (loading.IsCancellationRequested)
         {
-            _notFound = true;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex) when (loading == _loading)
         {
-            _error = true;
+            _notFound = ex.StatusCode == System.Net.HttpStatusCode.NotFound;
+            _error = !_notFound;
         }
     }
 
-    public void Dispose() => Persona.Changed -= OnPersonaChanged;
+    public void Dispose()
+    {
+        Persona.Changed -= OnPersonaChanged;
+        _loading?.Cancel();
+    }
 }

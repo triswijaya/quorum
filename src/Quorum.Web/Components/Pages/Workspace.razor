@@ -109,6 +109,7 @@
 @code {
     private CandidateList? _list;
     private bool _error;
+    private CancellationTokenSource? _loading;
 
     private List<CandidateRow>? Rows => _list?.Candidates;
 
@@ -134,16 +135,30 @@
 
     private async Task LoadAsync()
     {
+        // A newer load (after a persona switch) replaces this one, so a slow response for the
+        // previous persona can never overwrite what the current persona is allowed to see.
+        _loading?.Cancel();
+        var loading = _loading = new CancellationTokenSource();
         try
         {
-            _error = false;
-            _list = await Api.GetCandidatesAsync();
+            var list = await Api.GetCandidatesAsync(loading.Token);
+            if (loading == _loading)
+            {
+                (_list, _error) = (list, false);
+            }
         }
-        catch (HttpRequestException)
+        catch (OperationCanceledException) when (loading.IsCancellationRequested)
+        {
+        }
+        catch (HttpRequestException) when (loading == _loading)
         {
             _error = true;
         }
     }
 
-    public void Dispose() => Persona.Changed -= OnPersonaChanged;
+    public void Dispose()
+    {
+        Persona.Changed -= OnPersonaChanged;
+        _loading?.Cancel();
+    }
 }
