@@ -16,8 +16,8 @@ Built as a sandbox: every name and result is fictional, and sign-in uses three d
 |---|---|
 | ![Sign in with demo accounts](docs/screenshots/sign-in.jpg) | ![Overview for the hiring manager](docs/screenshots/overview.jpg) |
 | **Sign in.** Three demo accounts share one password. | **Overview (hiring manager).** Candidates per stage, who is waiting for a decision, and which interviewers still owe an evaluation. |
-| ![Evaluation comparison and decision](docs/screenshots/candidate-comparison.jpg) | ![An evaluation with teammates' evaluations sealed](docs/screenshots/evaluation-sealed.jpg) |
-| **Candidate (hiring manager).** Submitted evaluations side by side. Mixed recommendations and score gaps are flagged, never decided for you. | **Evaluation (interviewer).** Teammates' evaluations stay sealed until you submit your own. |
+| ![Evaluation comparison and decision](docs/screenshots/candidate-comparison.jpg) | ![An interviewer's evaluation form](docs/screenshots/evaluation-form.jpg) |
+| **Candidate (hiring manager).** Submitted evaluations side by side, with the average per criterion. Mixed recommendations and score gaps of 2 or more points are flagged, never decided for you. | **Evaluation (interviewer).** A score, written evidence and a recommendation for each criterion. Teammates' evaluations stay sealed until you submit your own. |
 
 ## What works
 
