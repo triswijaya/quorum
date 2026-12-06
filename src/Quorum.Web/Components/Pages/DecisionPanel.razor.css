@@ -1,0 +1,5 @@
+.decision-card .field { margin-top: 16px; }
+.decision-card .field textarea { background: var(--canvas); }
+@media (prefers-color-scheme: dark) { .decision-card .field textarea { background: var(--raised); } }
+.decision-card .alert { margin-top: 16px; }
+.decision-actions { display: flex; justify-content: end; margin-top: 16px; }

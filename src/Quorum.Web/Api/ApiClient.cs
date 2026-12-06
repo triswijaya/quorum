@@ -20,6 +20,9 @@ public sealed class ApiClient(HttpClient http, PersonaState persona)
     public Task<EvaluationView> SubmitEvaluationAsync(Guid candidateId, SubmitEvaluationRequest body, CancellationToken cancellationToken = default) =>
         SendAsync<EvaluationView>(HttpMethod.Post, $"api/candidates/{candidateId}/evaluations/me/submit", body, cancellationToken);
 
+    public Task<DecisionView> RecordDecisionAsync(Guid candidateId, RecordDecisionRequest body, CancellationToken cancellationToken = default) =>
+        SendAsync<DecisionView>(HttpMethod.Post, $"api/candidates/{candidateId}/decision", body, cancellationToken);
+
     private Task<T> GetAsync<T>(string uri, CancellationToken cancellationToken) =>
         SendAsync<T>(HttpMethod.Get, uri, null, cancellationToken);
 

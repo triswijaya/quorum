@@ -1,0 +1,145 @@
+@using System.Net
+@inject ApiClient Api
+
+<section class="card decision-card" aria-labelledby="decision-heading">
+    <h2 class="card-heading" id="decision-heading">Decision</h2>
+    <form @onsubmit="ConfirmAsync" novalidate>
+        @{ var outcomeError = ErrorFor("outcome"); }
+        <fieldset>
+            <legend>Outcome</legend>
+            <div class="segmented-control" style="--count: 3">
+                @foreach (var outcome in Outcomes)
+                {
+                    <label class="segmented-option">
+                        <input type="radio" name="outcome" value="@outcome" checked="@(_outcome == outcome)"
+                               aria-invalid="@(outcomeError is null ? null : "true")"
+                               aria-describedby="@(outcomeError is null ? null : "outcome-error")"
+                               @onchange="() => _outcome = outcome" />
+                        <span>@outcome</span>
+                    </label>
+                }
+            </div>
+            @if (outcomeError is not null)
+            {
+                <p class="field-error" id="outcome-error">@outcomeError</p>
+            }
+        </fieldset>
+
+        @{ var rationaleError = ErrorFor("rationale"); }
+        <div class="field">
+            <label for="rationale">Rationale</label>
+            <textarea id="rationale" maxlength="@MaxRationaleLength" rows="4"
+                      aria-describedby="rationale-help rationale-count @(rationaleError is null ? null : "rationale-error")"
+                      aria-invalid="@(rationaleError is null ? null : "true")"
+                      @bind="_rationale" @bind:event="oninput"></textarea>
+            <div class="field-details">
+                <span id="rationale-help">Explain the decision in terms of the evidence.</span>
+                <span class="character-count data" id="rationale-count">@_rationale.Length / @MaxRationaleLength</span>
+            </div>
+            @if (rationaleError is not null)
+            {
+                <p class="field-error" id="rationale-error">@rationaleError</p>
+            }
+        </div>
+
+        @if (_conflict is not null)
+        {
+            <div class="alert alert-warning" role="alert">
+                <span class="alert-icon" aria-hidden="true">!</span>
+                <p>@_conflict</p>
+                <button type="button" class="button button-neutral alert-action" @onclick="OnChanged">Reload</button>
+            </div>
+        }
+        @if (_summary is not null)
+        {
+            <div class="alert alert-error" role="alert">
+                <span class="alert-icon" aria-hidden="true">!</span>
+                <p>@_summary</p>
+            </div>
+        }
+
+        <div class="decision-actions">
+            <button type="submit" class="button button-primary" disabled="@_busy">Record decision</button>
+        </div>
+    </form>
+</section>
+
+<ConfirmDialog @ref="_confirm"
+               Title="Record this decision?"
+               Body="A decision can't be changed, and evaluations close for this candidate."
+               ConfirmLabel="Record decision"
+               OnConfirm="RecordAsync" />
+
+@code {
+    private const int MaxRationaleLength = 2000;
+
+    private static readonly string[] Outcomes = ["Advance", "Hold", "Reject"];
+
+    private string? _outcome;
+    private string _rationale = string.Empty;
+    private Dictionary<string, string[]> _errors = [];
+    private string? _summary;
+    private string? _conflict;
+    private bool _busy;
+    private ConfirmDialog? _confirm;
+
+    [Parameter, EditorRequired]
+    public Guid CandidateId { get; set; }
+
+    /// <summary>Shows a confirmation such as "Decision recorded".</summary>
+    [Parameter]
+    public EventCallback<string> OnNotify { get; set; }
+
+    /// <summary>Raised when the decision is recorded, here or elsewhere, so the page reloads.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    // Checks the form before asking for confirmation; the API checks the same rules again.
+    private async Task ConfirmAsync()
+    {
+        (_errors, _summary, _conflict) = ([], null, null);
+        if (_outcome is null)
+        {
+            _errors["outcome"] = ["Choose an outcome."];
+        }
+
+        if (string.IsNullOrWhiteSpace(_rationale))
+        {
+            _errors["rationale"] = ["Add a rationale to record the decision."];
+        }
+
+        if (_errors.Count == 0 && _confirm is not null)
+        {
+            await _confirm.OpenAsync();
+        }
+    }
+
+    private async Task RecordAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Api.RecordDecisionAsync(CandidateId, new RecordDecisionRequest(_outcome!, _rationale));
+            await OnNotify.InvokeAsync("Decision recorded");
+            await OnChanged.InvokeAsync();
+        }
+        catch (ApiProblemException problem) when (problem.Status == HttpStatusCode.Conflict)
+        {
+            _conflict = problem.Message;
+        }
+        catch (ApiProblemException problem)
+        {
+            (_errors, _summary) = (problem.Errors, problem.Errors.Count > 0 ? null : problem.Message);
+        }
+        catch (HttpRequestException)
+        {
+            _summary = "The decision could not be recorded. Check that the API is running, then try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string? ErrorFor(string key) => _errors.TryGetValue(key, out var messages) ? messages.FirstOrDefault() : null;
+}
