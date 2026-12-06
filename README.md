@@ -59,7 +59,7 @@ All data in this project is fictional.
 
 ## Run it locally
 
-**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.100 or newer, check with `dotnet --version`), [Docker](https://docs.docker.com/get-started/get-docker/) running, and these ports free: 5433 (database), 5180 (API), 5009 (web app). No other setup: the local database password and the connection string already match.
+**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.100 or newer, check with `dotnet --version`), [Docker](https://docs.docker.com/get-started/get-docker/) running (with the `docker compose` command, included in Docker Desktop), and these ports free: 5433 (database), 5180 (API), 5009 (web app). No other setup: the local database password and the connection string already match.
 
 Run these from the repository root. Each `dotnet run` needs its own terminal, and the first one must stay open.
 
@@ -72,7 +72,7 @@ Run these from the repository root. Each `dotnet run` needs its own terminal, an
    dotnet run --project src/Quorum.Api --launch-profile http
    ```
    Wait for `Now listening on: http://localhost:5180`. Opening http://localhost:5180/health should say `Healthy`.
-3. Start the web app (second terminal). It opens your browser at http://localhost:5009:
+3. Start the web app (second terminal). It opens your browser at http://localhost:5009 (if it does not, open that address yourself):
    ```bash
    dotnet run --project src/Quorum.Web --launch-profile http
    ```
@@ -96,6 +96,7 @@ To stop, press Ctrl+C in both terminals, then `docker compose stop` (the data is
 | `Bind for ...:5433 failed: port is already allocated` | Another program uses that port. Find it with `lsof -i :5433` (macOS, Linux) or `netstat -ano \| findstr :5433` (Windows) and stop it. The same goes for 5180 and 5009. |
 | `A compatible .NET SDK was not found` | Install the .NET 10 SDK. `global.json` accepts 10.0.100 or newer. |
 | The sign-in page says the API is not reachable | The API in step 2 is not running yet (or stopped). Start it, then reload the page. |
+| The API stops with `Cannot set up the database: Failed to connect to 127.0.0.1:5433` | PostgreSQL is not running. Repeat step 1, then start the API again. |
 | The API stops with `password authentication failed`, or sign-in rejects every demo account | The database volume is from an earlier version or another password. Run `docker compose down -v`, then steps 1 and 2 again. |
 | The API logs one `fail:` line about `__EFMigrationsHistory` on its first start | Normal. The empty database has no migration history yet, and the API creates it right after. |
 | You use your own password in a `.env` file | Also run `dotnet user-secrets set "ConnectionStrings:Quorum" "Host=127.0.0.1;Port=5433;Database=quorum;Username=quorum;Password=<your password>" --project src/Quorum.Api` so the API uses it. |

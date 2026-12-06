@@ -35,7 +35,7 @@
 @foreach (var criterion in Criteria)
 {
     var given = Columns.Select(c => c.Evaluation.Ratings.Find(r => r.CriterionId == criterion.Id)?.Score).OfType<int>().ToList();
-    var average = given.Count > 0 ? given.Average().ToString("0.0") : "–";
+    var average = given.Count > 0 ? Format.Score(given.Average()) : "–";
     var gap = given.Count > 1 && given.Max() - given.Min() >= 2;
     <section class="criterion-review">
         <div class="review-title">

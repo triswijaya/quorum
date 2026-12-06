@@ -12,4 +12,6 @@ public static class Format
     public static string Time(DateTimeOffset value) => value.ToLocalTime().ToString("HH:mm", English);
 
     public static string DateTime(DateTimeOffset value) => value.ToLocalTime().ToString("d MMM yyyy, HH:mm", English);
+
+    public static string Score(double value) => value.ToString("0.0", English);
 }

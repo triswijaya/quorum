@@ -53,7 +53,15 @@ if (!app.Environment.IsProduction())
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<QuorumDbContext>();
-    await db.Database.MigrateAsync();
+    try
+    {
+        await db.Database.MigrateAsync();
+    }
+    catch (Npgsql.NpgsqlException ex)
+    {
+        app.Logger.LogCritical("Cannot set up the database: {Message}. Start it with `docker compose up -d --wait`; if the password is wrong, run `docker compose down -v` first.", ex.Message);
+        Environment.Exit(1);
+    }
 
     if (app.Environment.IsDevelopment())
     {
