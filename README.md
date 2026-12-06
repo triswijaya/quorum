@@ -12,7 +12,7 @@ A hiring decision workspace. Interviewers evaluate candidates independently agai
 
 ## Tech stack
 
-C# · .NET 10 · Blazor Interactive Server · MudBlazor · ASP.NET Core Web API · EF Core · PostgreSQL · xUnit · Testcontainers · GitHub Actions
+C# · .NET 10 · Blazor Interactive Server · ASP.NET Core Web API · EF Core · PostgreSQL · xUnit · Testcontainers · GitHub Actions
 
 ## Design
 
@@ -44,7 +44,9 @@ Requirements: .NET 10 SDK and Docker.
    dotnet run --project src/Quorum.Api --launch-profile http
    dotnet run --project src/Quorum.Web --launch-profile http
    ```
-   In Development the API applies migrations and seeds demo data on startup (skipped when data exists). Open http://localhost:5009 to see the candidate workspace, and switch personas in the top bar.
+   In Development the API applies migrations and seeds demo data on startup (skipped when data exists). Open http://localhost:5009 and sign in with a demo account (the sign-in page lists them and the shared password). The Hiring manager starts on the Overview, an Interviewer on My tasks.
+
+   If you ran an earlier version, reset the local database first so the seed can add the demo accounts: `docker compose down -v`, then `docker compose up -d`.
 
 ## Tests
 

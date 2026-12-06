@@ -2,7 +2,7 @@
 
 Quorum is a hiring decision workspace. This document describes what it does, the rules it enforces, and how it is built. It is kept in step with the code.
 
-- **Stack:** C# · .NET 10 · Blazor Interactive Server · MudBlazor · ASP.NET Core Web API · EF Core + Npgsql · PostgreSQL
+- **Stack:** C# · .NET 10 · Blazor Interactive Server · ASP.NET Core Web API · EF Core + Npgsql · PostgreSQL
 - **Data:** fictional only. The demo is a sandbox.
 
 ---
@@ -28,7 +28,7 @@ After candidates finish an external assessment, hiring teams still have to turn 
 
 The HM does not write evaluations. Any interviewer may evaluate any candidate; there is no assignment feature.
 
-**Identity is simulated** (§7). The demo is a sandbox, not an authenticated production environment.
+**Sign-in is simulated** (§7): three demo accounts share one password. The demo is a sandbox, not an authenticated production environment.
 
 ---
 
@@ -142,34 +142,36 @@ Compile-time references
 ```
 
 - **Domain:** entities with behavior (`Evaluation.SaveDraft`, `Evaluation.Submit`, `Decision.Record`) and pure functions (stage, visibility). EF mapping lives in the API with the Fluent API.
-- **Api:** feature folders (`Candidates/`, `Evaluations/`, `Decisions/`, `Personas/`), each with its controller, DTOs and service. `Data/` holds the DbContext, configurations, migrations and seed. No generic repository, CQRS or MediatR.
+- **Api:** feature folders (`Candidates/`, `Evaluations/`, `Decisions/`, `Personas/`, `Auth/`), each with its controller, DTOs and service. `Data/` holds the DbContext, configurations, migrations and seed. No generic repository, CQRS or MediatR.
 - **Web:** pages, components and a typed `ApiClient`. Web keeps its own small response records instead of sharing a contracts project.
 - **Errors:** built-in ProblemDetails. Domain rule violations are typed exceptions, mapped to a status code in one exception handler.
 - **Health:** `/health` with a database check.
 
 ---
 
-## 7. Simulated identity (sandbox only)
+## 7. Simulated sign-in (sandbox only)
 
 | Concern | Rule |
 |---|---|
-| Who resolves identity | The API. The `X-Persona-Id` header carries a user ID only; the API looks up the user and role in the database. The client never sends a role |
-| Unknown or missing persona | 401, never a default user |
-| Where the Web keeps the persona | A scoped `PersonaState` (one per Blazor circuit). The typed `ApiClient` reads it and sets the header on each request |
-| Switching persona | Updates `PersonaState` and reloads the page's data |
-| Environments | Persona auth is registered only outside `Production` |
-| Banner | *"Sandbox with fictional data. Persona switching is not authentication."* |
+| Sign-in | `POST /api/auth/login` with an email and the shared demo password (`Auth:DemoPassword`). Returns an opaque bearer token from ASP.NET Core's built-in bearer token handler |
+| Who resolves identity | The API. The token carries the user ID and the role the API read from the database at sign-in. The client never sends a role |
+| Wrong password or unknown email | 401 with the same message, so the response does not reveal which accounts exist |
+| Missing, expired or invalid token | 401, never a default user. The Web signs the user out and shows the sign-in page |
+| Where the Web keeps the token | A scoped `AuthState` (one per Blazor circuit), also saved in encrypted session storage so a refresh does not sign the user out. The typed `ApiClient` sets the `Authorization` header on each request |
+| Tests | The `Testing` environment also accepts `X-Persona-Id`, so tests can act as any user without a token. No other environment does |
+| Limit | One shared password and a short-lived opaque token. No registration, password hashing or refresh |
 | Production path | Microsoft Entra ID, not built |
 
 ---
 
 ## 8. API
 
-All bodies are JSON, enums are strings, times are ISO-8601 UTC. Every request except `/api/personas` and `/health` requires `X-Persona-Id`.
+All bodies are JSON, enums are strings, times are ISO-8601 UTC. Every request except `/api/auth/login`, `/api/personas` and `/health` requires a bearer token.
 
 | Method | Route | Who | Success |
 |---|---|---|---|
-| GET | `/api/personas` | anonymous (sandbox) | 200 |
+| POST | `/api/auth/login` | anonymous | 200 token, 401 |
+| GET | `/api/personas` | anonymous (the demo accounts on the sign-in page) | 200 |
 | GET | `/api/me` | any | 200 |
 | GET | `/api/candidates` | any | 200 |
 | GET | `/api/candidates/{id}` | any | 200 |
@@ -235,7 +237,8 @@ Rules live in the domain; the database keeps only foreign keys and the uniquenes
 - Every save increments the version, including rating-only changes.
 
 **API integration (Testcontainers PostgreSQL):**
-- Unknown persona → 401.
+- Missing token → 401. Wrong password or unknown email → 401. A sign-in token identifies the user.
+- Only the hiring manager sees which interviewers still owe an evaluation.
 - **Hidden team:** before interviewer A submits, the candidate response does not contain interviewer B's evidence text; after A submits, it does.
 - Saving with a stale version → 409.
 - Submitting an incomplete evaluation → 422.
@@ -244,10 +247,13 @@ Rules live in the domain; the database keeps only foreign keys and the uniquenes
 
 ## 11. Screens
 
-- **Workspace `/`:** candidate table with name, stage, "submitted / required" and my evaluation status.
-- **Candidate `/candidates/{id}`:** assessment result and rubric; the interviewer's evaluation form (save draft, submit) or the HM's decision panel; team evaluations when visible.
-- Top bar: persona switcher and sandbox banner. Pages show loading and error states.
+- **Sign in `/signin`:** email and password, plus the demo accounts as one-click buttons.
+- **Overview `/overview` (HM):** a count per pipeline stage, the candidates waiting for a decision and the interviewers still to submit. The HM starts here.
+- **My tasks `/tasks` (interviewer):** evaluations to start or finish, and the ones already submitted. The interviewer starts here.
+- **Candidates `/candidates`:** table with stage, evaluations in, and the next step; search by name or email and a stage or outcome filter, both kept in the URL.
+- **Candidate `/candidates/{id}`:** hiring progress, the next step, assessment result and rubric; the interviewer's evaluation form (save draft, submit) or the HM's decision panel; team evaluations side by side when visible, with a flag when scores differ by 2 or more points or recommendations are mixed. The flag is descriptive only.
+- Sidebar: campaign name, navigation with the number of tasks waiting, and sign out. Pages show loading and error states.
 
 ## 12. Not built
 
-Real identity provider, registration, interviewer assignment, multiple campaigns in the UI, campaign or criteria management, changing a recorded decision, audit history, search and paging, any scoring, ranking or AI analysis of people, automated decisions, CV parsing, email, scheduling, MAUI, microservices, CQRS/MediatR, generic repositories.
+Real identity provider, registration, interviewer assignment, multiple campaigns in the UI, campaign or criteria management, changing a recorded decision, audit history, paging and server-side search, any scoring, ranking or AI analysis of people, automated decisions, CV parsing, email, scheduling, MAUI, microservices, CQRS/MediatR, generic repositories.
