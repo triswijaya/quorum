@@ -45,7 +45,17 @@ public sealed record EvaluationView(
     int Version,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? SubmittedAt,
-    IReadOnlyList<RatingView> Ratings);
+    IReadOnlyList<RatingView> Ratings)
+{
+    public static EvaluationView From(Evaluation evaluation, string reviewerName) => new(
+        reviewerName,
+        evaluation.Status,
+        evaluation.Recommendation,
+        evaluation.Version,
+        evaluation.UpdatedAt,
+        evaluation.SubmittedAt,
+        evaluation.Ratings.Select(r => new RatingView(r.CriterionId, r.Score, r.Evidence)).ToList());
+}
 
 public sealed record RatingView(Guid CriterionId, int? Score, string? Evidence);
 
