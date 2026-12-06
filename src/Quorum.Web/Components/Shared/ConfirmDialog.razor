@@ -1,0 +1,37 @@
+@inject IJSRuntime JS
+
+<dialog class="confirm-dialog" @ref="_dialog" aria-labelledby="@($"{_id}-title")" aria-describedby="@($"{_id}-body")">
+    <h2 id="@($"{_id}-title")">@Title</h2>
+    <p id="@($"{_id}-body")">@Body</p>
+    <div class="actions">
+        <button type="button" class="button button-neutral" autofocus @onclick="CloseAsync">Cancel</button>
+        <button type="button" class="button button-primary" @onclick="ConfirmAsync">@ConfirmLabel</button>
+    </div>
+</dialog>
+
+@code {
+    private readonly string _id = $"dialog-{Guid.NewGuid():N}";
+    private ElementReference _dialog;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Body { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ConfirmLabel { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    public ValueTask OpenAsync() => JS.InvokeVoidAsync("quorumDialog.open", _dialog);
+
+    private async Task CloseAsync() => await JS.InvokeVoidAsync("quorumDialog.close", _dialog);
+
+    private async Task ConfirmAsync()
+    {
+        await CloseAsync();
+        await OnConfirm.InvokeAsync();
+    }
+}

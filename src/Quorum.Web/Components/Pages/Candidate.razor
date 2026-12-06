@@ -62,39 +62,35 @@ else
 
             @if (!IsHiringManager)
             {
-                <section class="card">
-                    @if (c.MyEvaluation is { Status: "Submitted" } mine)
-                    {
+                if (c.MyEvaluation is { Status: "Submitted" } mine)
+                {
+                    <section class="card">
                         <div class="submission-header"><h2>Your evaluation</h2><EvaluationChip Status="Submitted" /></div>
                         <p class="muted">Submitted <span class="data">@Format.DateTime(mine.SubmittedAt!.Value)</span></p>
                         <div class="form-section"><RecommendationBadge Value="@(mine.Recommendation!)" /></div>
                         <EvidenceList Criteria="c.Criteria" Ratings="mine.Ratings" />
-                    }
-                    else if (!c.EvaluationWindowOpen)
-                    {
+                    </section>
+                }
+                else if (!c.EvaluationWindowOpen)
+                {
+                    <section class="card">
                         <h2 class="card-heading">Your evaluation</h2>
                         <p class="muted">
                             @(c.Decision is not null
                                 ? "A decision has been recorded, so evaluations are closed."
                                 : "Evaluations open once the assessment is completed.")
                         </p>
-                    }
-                    else if (c.MyEvaluation is { } draft)
-                    {
-                        <div class="submission-header"><h2>Your evaluation</h2><EvaluationChip Status="Draft" /></div>
-                        <p class="muted">Draft saved <span class="data">@Format.DateTime(draft.UpdatedAt)</span></p>
-                        @if (draft.Recommendation is not null)
-                        {
-                            <div class="form-section"><RecommendationBadge Value="@draft.Recommendation" /></div>
-                        }
-                        <EvidenceList Criteria="c.Criteria" Ratings="draft.Ratings" />
-                    }
-                    else
-                    {
-                        <div class="submission-header"><h2>Your evaluation</h2><EvaluationChip /></div>
-                        <p class="muted">You haven't started an evaluation for this candidate.</p>
-                    }
-                </section>
+                    </section>
+                }
+                else
+                {
+                    <EvaluationEditor CandidateId="c.Id"
+                                      Criteria="c.Criteria"
+                                      Evaluation="c.MyEvaluation"
+                                      OnNotify="ShowToast"
+                                      OnSubmitted="LoadAsync"
+                                      OnReloadRequested="LoadAsync" />
+                }
             }
 
             <section class="team-evaluations" aria-labelledby="team-heading">
@@ -182,6 +178,8 @@ else
     </div>
 }
 
+<Toast @ref="_toast" />
+
 @code {
     [Parameter]
     public Guid Id { get; set; }
@@ -190,6 +188,7 @@ else
     private bool _error;
     private bool _notFound;
     private CancellationTokenSource? _loading;
+    private Toast? _toast;
 
     private bool IsHiringManager => Persona.Current?.Role == "HiringManager";
 
@@ -235,6 +234,9 @@ else
             _error = !_notFound;
         }
     }
+
+    // Not awaited: the toast stays for a few seconds and must not hold up the form.
+    private void ShowToast(string message) => _ = _toast?.ShowAsync(message);
 
     public void Dispose()
     {
