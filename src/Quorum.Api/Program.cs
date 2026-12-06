@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Quorum.Api.Data;
+using Quorum.Api.Errors;
 using Quorum.Api.Personas;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,8 +28,12 @@ if (!builder.Environment.IsProduction())
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 // shortcut: migrations run at startup outside Production; a real deployment would apply them in the release pipeline.
 if (!app.Environment.IsProduction())

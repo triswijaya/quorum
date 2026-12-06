@@ -181,7 +181,7 @@ All bodies are JSON, enums are strings, times are ISO-8601 UTC. Every request ex
 Evaluation routes use `/me`, so no endpoint accepts another person's evaluation ID.
 
 ```
-SaveEvaluationRequest   { version: int?, recommendation?, ratings: { criterionId, rating?, evidence? }[] }
+SaveEvaluationRequest   { version: int?, recommendation?, ratings: { criterionId, score?, evidence? }[] }
 SubmitEvaluationRequest { version: int }
 RecordDecisionRequest   { outcome: Advance | Hold | Reject, rationale: string }
 

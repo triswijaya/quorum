@@ -1,0 +1,268 @@
+@using System.Net
+@inject ApiClient Api
+
+<section class="card evaluation-card" aria-labelledby="evaluation-heading">
+    <header class="card-heading card-heading-row">
+        <h2 id="evaluation-heading">Your evaluation</h2>
+        <EvaluationChip Status="@(_version is null ? null : "Draft")" />
+    </header>
+
+    <form @onsubmit="ConfirmSubmitAsync" novalidate>
+        <div class="criterion-grid">
+            @foreach (var criterion in Criteria)
+            {
+                var answer = _answers[criterion.Id];
+                var error = ErrorFor(criterion.Id.ToString());
+                var id = criterion.Id.ToString("N");
+                <div class="criterion-panel">
+                    <fieldset>
+                        <legend>@criterion.Name</legend>
+                        <div class="segmented-control score-segments" style="--count: 4">
+                            @for (var score = 1; score <= 4; score++)
+                            {
+                                var value = score;
+                                <label class="segmented-option">
+                                    <input type="radio" name="score-@id" value="@value" checked="@(answer.Score == value)"
+                                           aria-describedby="anchor-@id" aria-invalid="@(error is not null && answer.Score is null ? "true" : null)"
+                                           @onchange="() => answer.Score = value" />
+                                    <span>@value</span>
+                                </label>
+                            }
+                        </div>
+                        <p class="score-anchor" id="anchor-@id" aria-live="polite">@(answer.Score is { } s ? criterion.Anchors[s - 1] : null)</p>
+                        <div class="field">
+                            <label for="evidence-@id">Evidence</label>
+                            <textarea id="evidence-@id" maxlength="@MaxEvidenceLength" rows="3"
+                                      placeholder="What did you observe? Quote what the candidate said or did."
+                                      aria-describedby="count-@id @(error is null ? null : $"error-{id}")"
+                                      aria-invalid="@(error is not null && string.IsNullOrWhiteSpace(answer.Evidence) ? "true" : null)"
+                                      @bind="answer.Evidence" @bind:event="oninput"></textarea>
+                            <div class="field-details">
+                                <span class="character-count data" id="count-@id">@answer.Evidence.Length / @MaxEvidenceLength</span>
+                            </div>
+                            @if (error is not null)
+                            {
+                                <p class="field-error" id="error-@id">@error</p>
+                            }
+                        </div>
+                    </fieldset>
+                </div>
+            }
+        </div>
+
+        @{ var recommendationError = ErrorFor("recommendation"); }
+        <fieldset class="recommendation-field">
+            <legend>Recommendation</legend>
+            <div class="segmented-control" style="--count: 4">
+                @foreach (var (value, label) in Recommendations)
+                {
+                    <label class="segmented-option">
+                        <input type="radio" name="recommendation" value="@value" checked="@(_recommendation == value)"
+                               aria-invalid="@(recommendationError is null ? null : "true")"
+                               aria-describedby="@(recommendationError is null ? null : "recommendation-error")"
+                               @onchange="() => _recommendation = value" />
+                        <span>@label</span>
+                    </label>
+                }
+            </div>
+            @if (recommendationError is not null)
+            {
+                <p class="field-error" id="recommendation-error">@recommendationError</p>
+            }
+        </fieldset>
+
+        @if (_conflict is not null)
+        {
+            <div class="alert alert-warning" role="alert">
+                <span class="alert-icon" aria-hidden="true">!</span>
+                <p>@_conflict Your unsaved text is still in the form.</p>
+                <button type="button" class="button button-neutral alert-action" @onclick="OnReloadRequested">Reload</button>
+            </div>
+        }
+        @if (_summary is not null)
+        {
+            <div class="alert alert-error" role="alert">
+                <span class="alert-icon" aria-hidden="true">!</span>
+                <p>@_summary</p>
+            </div>
+        }
+
+        <div class="form-footer">
+            <p class="muted" role="status">
+                @if (_savedAt is { } savedAt)
+                {
+                    <text>Draft saved <span class="data">@Format.Time(savedAt)</span></text>
+                }
+                else
+                {
+                    <text>Not saved yet</text>
+                }
+            </p>
+            <div class="actions">
+                <button type="button" class="button" disabled="@_busy" @onclick="SaveAsync">Save draft</button>
+                <button type="submit" class="button button-primary" disabled="@_busy">Submit evaluation</button>
+            </div>
+        </div>
+    </form>
+</section>
+
+<ConfirmDialog @ref="_confirm"
+               Title="Submit your evaluation?"
+               Body="You can't edit it after submitting. Your teammates' evaluations will become visible to you."
+               ConfirmLabel="Submit evaluation"
+               OnConfirm="SubmitAsync" />
+
+@code {
+    private const int MaxEvidenceLength = 2000;
+
+    private static readonly (string Value, string Label)[] Recommendations =
+        [("StrongNo", "Strong no"), ("No", "No"), ("Yes", "Yes"), ("StrongYes", "Strong yes")];
+
+    private Dictionary<Guid, Answer> _answers = [];
+    private string? _recommendation;
+    private int? _version;
+    private DateTimeOffset? _savedAt;
+    private Dictionary<string, string[]> _errors = [];
+    private string? _summary;
+    private string? _conflict;
+    private bool _busy;
+    private EvaluationView? _source;
+    private bool _initialized;
+    private ConfirmDialog? _confirm;
+
+    [Parameter, EditorRequired]
+    public Guid CandidateId { get; set; }
+
+    [Parameter, EditorRequired]
+    public List<CriterionView> Criteria { get; set; } = [];
+
+    /// <summary>The caller's saved draft, or null if they have not started.</summary>
+    [Parameter]
+    public EvaluationView? Evaluation { get; set; }
+
+    /// <summary>Shows a confirmation such as "Draft saved".</summary>
+    [Parameter]
+    public EventCallback<string> OnNotify { get; set; }
+
+    /// <summary>Raised after a successful submit, so the page can reload and unseal the team.</summary>
+    [Parameter]
+    public EventCallback OnSubmitted { get; set; }
+
+    /// <summary>Raised when the user asks for the latest version after a conflict.</summary>
+    [Parameter]
+    public EventCallback OnReloadRequested { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_initialized && ReferenceEquals(Evaluation, _source))
+        {
+            return;
+        }
+
+        _initialized = true;
+        _source = Evaluation;
+
+        // Our own save already holds this version; keep whatever the user has typed since.
+        if (_version is not null && Evaluation?.Version == _version)
+        {
+            return;
+        }
+
+        _answers = Criteria.ToDictionary(c => c.Id, c =>
+        {
+            var rating = Evaluation?.Ratings.Find(r => r.CriterionId == c.Id);
+            return new Answer { Score = rating?.Score, Evidence = rating?.Evidence ?? string.Empty };
+        });
+        _recommendation = Evaluation?.Recommendation;
+        _version = Evaluation?.Version;
+        _savedAt = Evaluation?.UpdatedAt;
+        ClearMessages();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (await SaveDraftAsync() is not null)
+        {
+            await OnNotify.InvokeAsync("Draft saved");
+        }
+    }
+
+    private async Task ConfirmSubmitAsync()
+    {
+        if (_confirm is not null)
+        {
+            await _confirm.OpenAsync();
+        }
+    }
+
+    // Saves what is on screen first, so the submitted evaluation is exactly what the user sees.
+    private async Task SubmitAsync()
+    {
+        if (await SaveDraftAsync() is not { } saved)
+        {
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            await Api.SubmitEvaluationAsync(CandidateId, new SubmitEvaluationRequest(saved.Version));
+            await OnNotify.InvokeAsync("Evaluation submitted");
+            await OnSubmitted.InvokeAsync();
+        });
+    }
+
+    private async Task<EvaluationView?> SaveDraftAsync()
+    {
+        EvaluationView? saved = null;
+        await RunAsync(async () =>
+        {
+            var request = new SaveEvaluationRequest(
+                _version,
+                _recommendation,
+                Criteria.Select(c => new RatingRequest(c.Id, _answers[c.Id].Score, _answers[c.Id].Evidence)).ToList());
+            saved = await Api.SaveEvaluationAsync(CandidateId, request);
+            (_version, _savedAt) = (saved.Version, saved.UpdatedAt);
+        });
+        return saved;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        ClearMessages();
+        try
+        {
+            await action();
+        }
+        catch (ApiProblemException problem) when (problem.Status == HttpStatusCode.Conflict)
+        {
+            _conflict = problem.Message;
+        }
+        catch (ApiProblemException problem)
+        {
+            _errors = problem.Errors;
+            _summary = problem.Status == HttpStatusCode.UnprocessableEntity && _errors.Count > 0
+                ? "Complete every criterion and choose a recommendation to submit."
+                : problem.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _summary = "The evaluation could not be saved. Check that the API is running, then try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ClearMessages() => (_errors, _summary, _conflict) = ([], null, null);
+
+    private string? ErrorFor(string key) => _errors.TryGetValue(key, out var messages) ? messages.FirstOrDefault() : null;
+
+    private sealed class Answer
+    {
+        public int? Score { get; set; }
+
+        public string Evidence { get; set; } = string.Empty;
+    }
+}

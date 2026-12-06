@@ -88,7 +88,7 @@ public sealed class CandidatesController(QuorumDbContext db) : ControllerBase
                 .ToListAsync(cancellationToken);
             team = submitted
                 .OrderBy(x => x.Evaluation.SubmittedAt)
-                .Select(x => ToView(x.Evaluation, x.DisplayName))
+                .Select(x => EvaluationView.From(x.Evaluation, x.DisplayName))
                 .ToList();
         }
 
@@ -107,18 +107,9 @@ public sealed class CandidatesController(QuorumDbContext db) : ControllerBase
                 .OrderBy(c => c.SortOrder)
                 .Select(c => new CriterionView(c.Id, c.Name, [c.Anchor1, c.Anchor2, c.Anchor3, c.Anchor4]))
                 .ToList(),
-            mine is null ? null : ToView(mine, User.Identity!.Name!),
+            mine is null ? null : EvaluationView.From(mine, User.Identity!.Name!),
             teamVisible,
             team,
             decision);
     }
-
-    private static EvaluationView ToView(Evaluation evaluation, string reviewerName) => new(
-        reviewerName,
-        evaluation.Status,
-        evaluation.Recommendation,
-        evaluation.Version,
-        evaluation.UpdatedAt,
-        evaluation.SubmittedAt,
-        evaluation.Ratings.Select(r => new RatingView(r.CriterionId, r.Score, r.Evidence)).ToList());
 }
